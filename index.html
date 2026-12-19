@@ -23,6 +23,7 @@ button,textarea{font-family:inherit;font-size:14px}
 .c-done{background:#e2f4ea;color:var(--ok)}.c-part{background:#fdf1dc;color:var(--part)}.c-none{background:#fbe5e5;color:var(--no)}
 .tch{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
 .tc{min-width:0;border:2px solid var(--line);border-radius:11px;padding:7px 9px;background:#fff;cursor:pointer;text-align:right}
+.tgh{grid-column:1/-1;font-weight:700;color:var(--gold);font-size:13px;margin-top:6px;border-bottom:1px solid var(--line);padding-bottom:2px}
 .tc.sel{border-color:var(--gold);background:#fffaf0}
 .tc b{font-size:13px;display:block}.tc small{font-size:12px;color:var(--mut)}
 .tc.over small{color:var(--no);font-weight:700}.tc.full small{color:var(--ok);font-weight:700}
@@ -75,7 +76,11 @@ function render(){
   if(!EMB) h+='<div class="card steps"><b>طريقة التعبئة:</b><br>الأصل إسناد المقرر إلى المعلم المتخصص (المكتوب تحت اسم كل مادة)، وعند عدم توفره يُستفاد من وفر التخصصات وفق ضوابط الدليل.<br>١- تشاور مع معلمي القسم في توزيع المواد والشعب.<br>٢- اختر المعلم من الأعلى ثم المس الشعب التي يدرّسها (أو المس الشعبة واختر المعلم).<br>٣- راقب نصاب كل معلم، ثم اضغط «إرسال الإسناد للوكيل».<br><span class="mut">يُحفظ عملك تلقائياً على هذا الجهاز حتى ترسله.</span></div>';
   h+='<div class="card sticky"><div class="row" style="justify-content:space-between"><b>المسند '+d+' من '+r+' حصة ('+pct+'%)</b><span class="chip c-'+st[0]+'">'+st[1]+'</span></div><div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
   h+='<div class="mut" style="margin:8px 0 5px">'+(BR?'المعلم المحدد: <b>'+E(TB[BR].n)+'</b> — المس الشعب لإسنادها له (المس مرة أخرى للإلغاء)':'اختر معلماً لإسناد الشعب بلمسة')+'</div><div class="tch">';
-  P.teachers.forEach(t=>{const l=load(t.id),cl=l>t.q?'over':l===t.q?'full':'';h+='<button class="tc '+cl+(BR===t.id?' sel':'')+'" data-br="'+E(t.id)+'"><b>'+E(short(t.n))+'</b><small style="display:block">'+E(t.s||'')+(t.sup?' • مساند':'')+'</small><small>'+l+' / '+t.q+' حصة</small></button>'});
+  const TS=P.teachers.slice().sort((a,b)=>((a.sup||0)-(b.sup||0))||String(a.s||'').localeCompare(String(b.s||''),'ar')||String(a.n).localeCompare(String(b.n),'ar'));
+  const multi=new Set(TS.map(t=>t.s||'')).size>1;let lastS=null;
+  TS.forEach(t=>{if(multi&&(t.s||'')!==lastS){lastS=t.s||'';h+='<div class="tgh">'+E(lastS||'بدون تخصص')+'</div>'}
+    const l=load(t.id),o=t.o||0,here=l-o,cl=l>t.q?'over':l===t.q?'full':'';
+    h+='<button class="tc '+cl+(BR===t.id?' sel':'')+'" data-br="'+E(t.id)+'"><b>'+E(short(t.n))+'</b><small style="display:block">'+E(t.s||'')+(t.sup?' • مساند':'')+'</small>'+(o?'<small style="display:block">'+(t.sup?'مادته الأساسية':'أقسام أخرى')+': '+o+' • هنا: '+here+'</small>':'')+'<small style="display:block;white-space:nowrap">النصاب: <b>'+l+' / '+t.q+'</b> حصة</small></button>'});
   if(!P.teachers.length) h+='<span class="mut">لا يوجد معلمون مسجلون لهذا القسم — راجع الوكيل.</span>';
   h+='</div></div>';
   P.grades.forEach(g=>{
