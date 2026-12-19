@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>نموذج إسناد المواد — ثانوية الفزاري</title>
 <meta name="robots" content="noindex">
+<meta property="og:title" content="نموذج إسناد المواد — ثانوية الفزاري">
+<meta property="og:description" content="اضغط لفتح نموذج إسناد قسمك وتعبئته وإرساله للوكيل">
 <style>body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;background:#f3f6f5;color:#1d2b29;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0;text-align:center;padding:20px}</style>
 </head><body><div id="m"><b style="color:#0d6b62;font-size:18px">ثانوية الفزاري – مسارات</b><p>جارٍ فتح نموذج الإسناد...</p></div>
 <script type="text/plain" id="tplForm"><!DOCTYPE html>
@@ -157,6 +159,7 @@ function ub64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='='
 async function enc(o){const by=new TextEncoder().encode(JSON.stringify(o));if(typeof CompressionStream!=='undefined'){try{const st=new Blob([by]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}catch(e){}}return 'p'+b64u(by)}
 async function dec(c){let b=ub64(c.slice(1));if(c[0]==='z'){const st=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));b=new Uint8Array(await new Response(st).arrayBuffer())}return JSON.parse(new TextDecoder().decode(b))}
 
+const SYNC={u:'https://yaosmttsqrkyyvduboop.supabase.co',k:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlhb3NtdHRzcXJreXl2ZHVib29wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDEyMjUsImV4cCI6MjExMTQxNzIyNX0.C7BXNG0Ce7FcqSX8_iEg1_HHW16mFLVCfvbKKtklUck'};
 const $=s=>document.querySelector(s);
 function formHTML(p){
   let t=$('#tplForm').textContent.replace(/<\\\/script>/g,'</'+'script>');
@@ -167,6 +170,11 @@ function formHTML(p){
 (async()=>{
   const h=location.hash||'';
   const m=document.getElementById('m');
+  if(h.startsWith('#k=')){
+    try{const r=await fetch(SYNC.u+'/rest/v1/rpc/fz_get_pkg',{method:'POST',headers:{'apikey':SYNC.k,'Authorization':'Bearer '+SYNC.k,'Content-Type':'application/json'},body:JSON.stringify({p_id:h.slice(3)})});
+      const c=await r.json();if(!c)throw 0;const p=await dec(c);const html=formHTML(p);document.open();document.write(html);document.close()}
+    catch(e){m.innerHTML='<b style="color:#c23b3b">تعذر فتح النموذج</b><p>تحقق من اتصال الإنترنت ثم أعد فتح الرابط، أو اطلب من الوكيل إعادة إرساله.</p>'}
+    return}
   if(!h.startsWith('#f=')){m.innerHTML='<b style="color:#0d6b62;font-size:18px">ثانوية الفزاري – مسارات</b><p>هذه الصفحة تفتح نماذج إسناد المواد المرسلة من وكيل الشؤون التعليمية.<br>افتح الرابط الذي وصلك في الواتساب كاملاً.</p>';return}
   try{const p=await dec(h.slice(3));const html=formHTML(p);document.open();document.write(html);document.close()}
   catch(e){m.innerHTML='<b style="color:#c23b3b">تعذر فتح النموذج</b><p>الرابط ناقص أو المتصفح قديم. اطلب من الوكيل إعادة إرسال الرابط، أو افتحه في متصفح Chrome أو Safari.</p>'}
