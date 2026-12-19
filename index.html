@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج إسناد المواد — ثانوية الفزاري</title>
+<meta name="robots" content="noindex">
+<style>body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;background:#f3f6f5;color:#1d2b29;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0;text-align:center;padding:20px}</style>
+</head><body><div id="m"><b style="color:#0d6b62;font-size:18px">ثانوية الفزاري – مسارات</b><p>جارٍ فتح نموذج الإسناد...</p></div>
+<script type="text/plain" id="tplForm"><!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج إسناد القسم</title>
+<style>
+:root{--pr:#0d6b62;--pr2:#0a524b;--gold:#b08a3e;--ok:#1e8e4e;--part:#d08a12;--no:#c23b3b;--line:#dfe7e5;--mut:#6b7b78}
+*{box-sizing:border-box}body{margin:0;font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;background:#f3f6f5;color:#1d2b29;font-size:15px}
+button,textarea{font-family:inherit;font-size:14px}
+.hd{background:linear-gradient(135deg,var(--pr),var(--pr2));color:#fff;padding:14px 16px}
+.hd b{font-size:17px;display:block}.hd span{font-size:13px;opacity:.9}
+.w{max-width:1500px;margin:0 auto;padding:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.steps{font-size:13px;line-height:1.9;background:#fff8e6;border:1px solid #f0dfb0}
+.bar{height:9px;background:#e8eeed;border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pr)}
+.chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.c-done{background:#e2f4ea;color:var(--ok)}.c-part{background:#fdf1dc;color:var(--part)}.c-none{background:#fbe5e5;color:var(--no)}
+.tch{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
+.tc{min-width:0;border:2px solid var(--line);border-radius:11px;padding:7px 9px;background:#fff;cursor:pointer;text-align:right}
+.tc.sel{border-color:var(--gold);background:#fffaf0}
+.tc b{font-size:13px;display:block}.tc small{font-size:12px;color:var(--mut)}
+.tc.over small{color:var(--no);font-weight:700}.tc.full small{color:var(--ok);font-weight:700}
+.sub h4{margin:0 0 6px;font-size:14.5px;color:var(--pr2)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.cell{border:1px solid var(--line);border-radius:9px;padding:6px 4px;background:#fafcfc;cursor:pointer;text-align:center;min-height:50px}
+.cell .s{font-size:12px;color:var(--mut)}.cell .n{font-size:12.5px;font-weight:700;color:var(--pr2)}
+.cell.e{background:#fff5f5;border-style:dashed}.cell.x{background:#fff7e6;border-color:#e0a63a}.cell.x .n{color:#a05f00}.sp{font-size:12px;color:var(--mut);margin:-2px 0 6px}.cell.e .n{color:var(--no);font-weight:400}
+.btn{border:0;background:var(--pr);color:#fff;border-radius:9px;padding:9px 14px;cursor:pointer}
+.btn.s{background:#eef3f2;color:#1d2b29;border:1px solid var(--line)}.btn.w{background:#1f9d55}.btn.sm{padding:5px 9px;font-size:12.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.modal .box{background:#fff;border-radius:16px 16px 0 0;width:100%;max-width:520px;max-height:80vh;overflow:auto;padding:14px}
+.opt{display:flex;justify-content:space-between;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px;margin-bottom:6px;cursor:pointer;font-family:inherit}
+textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px;min-height:60px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2b29;color:#fff;padding:9px 16px;border-radius:10px;z-index:99;font-size:13.5px}
+.sticky{position:sticky;top:0;z-index:3}
+</style></head><body>
+<div id="app"></div>
+<script>
+const P=__PKG__;
+__CODEC__
+const EMB=!!P.emb, KEY='fzform_'+P.dept.id+'_'+P.ts;
+let A={}, NOTE=P.note||'', BR=null;
+for(const k in (P.assign||{})) A[k]=P.assign[k];
+let SIG=[];
+if(!EMB){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){A=d.a||{};NOTE=d.n||'';SIG=d.g||[]}}catch(e){}}
+const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G={};P.grades.forEach(g=>G[g.id]=g);
+const TB={};P.teachers.forEach(t=>TB[t.id]=t);
+const SB={};P.subjects.forEach(s=>SB[s.id]=s);
+const short=n=>{const p=String(n).trim().split(/\s+/);return p.length>2?p[0]+' '+p[p.length-1]:n};
+const mm=(t,s)=>!!(t&&s.sp&&s.sp.length&&t.s&&s.sp.indexOf(t.s)<0);
+function load(id){let s=(TB[id]&&TB[id].o)||0;for(const k in A)if(A[k]===id&&SB[k.split('|')[0]])s+=SB[k.split('|')[0]].p;return s}
+function req(){return P.subjects.reduce((a,s)=>a+s.p*s.secs.length,0)}
+function done(){let s=0;for(const k in A){const sb=SB[k.split('|')[0]];if(sb&&A[k]&&TB[A[k]])s+=sb.p}return s}
+function stat(){const r=req(),d=done();return d<=0?['none','لم يكتمل']:d>=r?['done','اكتمل']:['part','اكتمل جزئياً']}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function persist(){
+  if(EMB){parent.postMessage({type:'fz-assign',reply:{d:P.dept.id,a:A,n:NOTE}},'*')}
+  else{try{localStorage.setItem(KEY,JSON.stringify({a:A,n:NOTE,g:SIG}))}catch(e){}}
+}
+function size(){if(EMB)parent.postMessage({type:'fz-h',h:document.documentElement.scrollHeight},'*')}
+function render(){
+  const r=req(),d=done(),st=stat(),pct=r?Math.round(d*100/r):0;
+  let h='';
+  if(!EMB) h+='<div class="hd"><b>نموذج إسناد قسم '+E(P.dept.name)+'</b><span>'+E(P.school)+' — '+E(P.term)+' '+E(P.year)+(P.dept.head?' — رئيس القسم: '+E(P.dept.head):'')+'</span></div>';
+  h+='<div class="w">';
+  if(!EMB) h+='<div class="card steps"><b>طريقة التعبئة:</b><br>الأصل إسناد المقرر إلى المعلم المتخصص (المكتوب تحت اسم كل مادة)، وعند عدم توفره يُستفاد من وفر التخصصات وفق ضوابط الدليل.<br>١- تشاور مع معلمي القسم في توزيع المواد والشعب.<br>٢- اختر المعلم من الأعلى ثم المس الشعب التي يدرّسها (أو المس الشعبة واختر المعلم).<br>٣- راقب نصاب كل معلم، ثم اضغط «إرسال الإسناد للوكيل».<br><span class="mut">يُحفظ عملك تلقائياً على هذا الجهاز حتى ترسله.</span></div>';
+  h+='<div class="card sticky"><div class="row" style="justify-content:space-between"><b>المسند '+d+' من '+r+' حصة ('+pct+'%)</b><span class="chip c-'+st[0]+'">'+st[1]+'</span></div><div class="bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>';
+  h+='<div class="mut" style="margin:8px 0 5px">'+(BR?'المعلم المحدد: <b>'+E(TB[BR].n)+'</b> — المس الشعب لإسنادها له (المس مرة أخرى للإلغاء)':'اختر معلماً لإسناد الشعب بلمسة')+'</div><div class="tch">';
+  P.teachers.forEach(t=>{const l=load(t.id),cl=l>t.q?'over':l===t.q?'full':'';h+='<button class="tc '+cl+(BR===t.id?' sel':'')+'" data-br="'+E(t.id)+'"><b>'+E(short(t.n))+'</b><small style="display:block">'+E(t.s||'')+(t.sup?' • مساند':'')+'</small><small>'+l+' / '+t.q+' حصة</small></button>'});
+  if(!P.teachers.length) h+='<span class="mut">لا يوجد معلمون مسجلون لهذا القسم — راجع الوكيل.</span>';
+  h+='</div></div>';
+  P.grades.forEach(g=>{
+    const subs=P.subjects.filter(s=>s.g===g.id); if(!subs.length) return;
+    h+='<div class="card"><b style="color:var(--gold)">'+E(g.name)+'</b> <span class="mut">('+g.sec+' شعب)</span>';
+    subs.forEach(s=>{
+      h+='<div class="sub" style="margin-top:10px"><div class="row" style="justify-content:space-between"><h4>'+E(s.n)+' <span class="mut">— '+s.p+' حصص أسبوعياً'+(s.secs.length<g.sec?' — '+s.secs.length+' شعب':'')+'</span></h4>'+(BR?'<button class="btn s sm" data-fill="'+E(s.id)+'">إسناد الشعب الفارغة للمحدد</button>':'')+'</div>'+(s.sp&&s.sp.length?'<div class="sp">يُسند لتخصص: '+E(s.sp.join(' أو '))+'</div>':'')+'<div class="cells">';
+      for(const i of s.secs){const k=s.id+'|'+i,t=TB[A[k]],x=mm(t,s);h+='<div class="cell'+(t?(x?' x':''):' e')+'" data-k="'+E(k)+'"><div class="s">'+E(g.short+'/'+(i+1))+'</div><div class="n">'+(t?(x?'⚠ ':'')+E(short(t.n)):'غير مسند')+'</div></div>'}
+      h+='</div></div>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="card"><b>ملاحظات رئيس القسم</b><textarea id="note" placeholder="مثال: نقترح إسناد ... / يوجد عجز في ...">'+E(NOTE)+'</textarea></div>';
+  if(!EMB) h+='<div class="card"><div class="row" style="justify-content:space-between"><b>✍️ توقيع رئيس القسم على الإسناد</b><button class="btn s sm" id="sigc">مسح التوقيع</button></div><div class="mut" style="margin:4px 0 6px">وقّع بإصبعك داخل المربع — التوقيع مطلوب قبل الإرسال</div><canvas id="sig" width="600" height="200" style="width:100%;max-width:420px;aspect-ratio:3/1;border:1.5px dashed #b08a3e;border-radius:10px;background:#fffdf7;touch-action:none;display:block"></canvas><div style="margin-top:4px;font-size:13px">'+E(P.dept.head||'رئيس القسم')+'</div></div>';
+  if(EMB) h+='<div class="mut" style="text-align:center;margin-bottom:20px">✓ التعديلات تُحفظ في البرنامج تلقائياً</div>';
+  else h+='<div class="card"><div class="row"><button class="btn w" id="send">📤 إرسال الإسناد للوكيل</button>'+(P.sync?'<button class="btn s" id="wa">نسخة عبر واتساب</button>':'')+'<button class="btn s" id="copy">نسخ رمز الإسناد</button><button class="btn s" id="clr">مسح الكل</button></div><div id="sent" style="display:none;margin-top:8px;background:#e2f4ea;color:#1e8e4e;border-radius:9px;padding:9px;font-weight:700">✓ تم إرسال الإسناد ويظهر الآن في برنامج الوكيل'+(SENT?' — '+SENT.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="mut" style="margin-top:6px">يمكنك الإرسال أكثر من مرة؛ آخر إرسال هو المعتمد.</div></div>';
+  h+='</div>';
+  document.getElementById('app').innerHTML=h;
+  bind(); sigInit(); size();
+}
+function setK(k,id){if(id)A[k]=id;else delete A[k];persist();render()}
+function pick(k){
+  const sid=k.split('|')[0],sb=SB[sid];
+  let h='<div class="modal" id="m"><div class="box"><b>'+E(sb.n)+' — شعبة '+E(G[sb.g].short+'/'+(+k.split('|')[1]+1))+'</b><div style="height:8px"></div>';
+  P.teachers.slice().sort((a,b)=>mm(a,sb)-mm(b,sb)).forEach(t=>{const l=load(t.id),x=mm(t,sb);h+='<button class="opt" data-t="'+E(t.id)+'"><span>'+(x?'⚠ ':'✓ ')+E(t.n)+'<br><small class="mut">'+E(t.s||'')+'</small></span><span class="mut">'+l+'/'+t.q+'</span></button>'});
+  h+='<button class="opt" data-t=""><span style="color:var(--no)">إلغاء الإسناد</span></button><button class="btn s" id="mc" style="width:100%">إغلاق</button></div></div>';
+  document.body.insertAdjacentHTML('beforeend',h);
+  const m=document.getElementById('m');
+  m.onclick=e=>{const b=e.target.closest('[data-t]');if(b){m.remove();setK(k,b.dataset.t)}else if(e.target===m||e.target.id==='mc')m.remove()};
+}
+function bind(){
+  document.querySelectorAll('[data-br]').forEach(b=>b.onclick=()=>{BR=BR===b.dataset.br?null:b.dataset.br;render()});
+  document.querySelectorAll('[data-k]').forEach(c=>c.onclick=()=>{const k=c.dataset.k;if(BR){setK(k,A[k]===BR?'':BR)}else pick(k)});
+  document.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{const s=SB[b.dataset.fill];for(const i of s.secs){const k=s.id+'|'+i;if(!A[k])A[k]=BR}persist();render()});
+  const n=document.getElementById('note');n.oninput=()=>{NOTE=n.value;persist()};
+  const sd=document.getElementById('send');if(sd)sd.onclick=send;
+  const wb=document.getElementById('wa');if(wb)wb.onclick=sendWA;
+  const ok=document.getElementById('sent');if(ok&&SENT)ok.style.display='block';
+  const cp=document.getElementById('copy');if(cp)cp.onclick=async()=>{const c=await code();try{await navigator.clipboard.writeText(msg(c));toast('تم نسخ الرمز — الصقه في واتساب للوكيل')}catch(e){prompt('انسخ النص التالي:',c)}};
+  const cl=document.getElementById('clr');if(cl)cl.onclick=()=>{if(confirm('مسح جميع الإسنادات في هذا النموذج؟')){A={};persist();render()}};
+}
+async function code(){return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts})}
+function sigDraw(cv){const c=cv.getContext('2d');c.clearRect(0,0,600,200);c.strokeStyle='#123';c.lineWidth=4;c.lineCap='round';c.lineJoin='round';SIG.forEach(st=>{c.beginPath();for(let i=0;i<st.length;i+=2){const x=st[i]*2,y=st[i+1]*2;i?c.lineTo(x,y):c.moveTo(x,y)}if(st.length===2)c.lineTo(st[0]*2+1,st[1]*2);c.stroke()})}
+function sigInit(){
+  const cv=document.getElementById('sig');if(!cv)return;sigDraw(cv);let cur=null;
+  const pt=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)/r.width*300),Math.round((e.clientY-r.top)/r.height*100)]};
+  cv.onpointerdown=e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}cur=pt(e);SIG.push(cur);sigDraw(cv)};
+  cv.onpointermove=e=>{if(!cur)return;const p=pt(e),n=cur.length;if(Math.abs(p[0]-cur[n-2])+Math.abs(p[1]-cur[n-1])<2)return;cur.push(p[0],p[1]);sigDraw(cv)};
+  cv.onpointerup=cv.onpointercancel=()=>{if(cur){cur=null;persist()}};
+  document.getElementById('sigc').onclick=()=>{SIG=[];sigDraw(cv);persist()};
+}
+function msg(c){const r=req(),d=done();return 'إسناد قسم '+P.dept.name+' — '+P.school+'\n'+P.term+' '+P.year+'\nالمسند: '+d+' من '+r+' حصة ('+stat()[1]+')\n\nرمز الإسناد (يُلصق في البرنامج كما هو):\n'+c}
+let SENT=null;
+function needSig(){if(SIG.length)return false;toast('وقّع في مربع التوقيع أولاً');const c=document.getElementById('sig');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});return true}
+async function send(){
+  if(needSig())return;
+  if(P.sync){
+    const b=document.getElementById('send');b.disabled=true;b.textContent='جارٍ الإرسال...';
+    try{const c=await code();
+      const r=await fetch(P.sync.u+'/rest/v1/rpc/fz_submit',{method:'POST',headers:{'apikey':P.sync.k,'Authorization':'Bearer '+P.sync.k,'Content-Type':'application/json'},body:JSON.stringify({p_channel:P.sync.ch,p_dept:P.dept.id,p_by:P.dept.head||'',p_payload:c.slice(5)})});
+      if(!r.ok)throw new Error(r.status);
+      SENT=new Date();render();toast('✓ وصل الإسناد للوكيل');
+      const t=document.getElementById('sent');if(t){t.style.display='block';t.scrollIntoView({behavior:'smooth'})}
+      return;
+    }catch(e){b.disabled=false;b.textContent='📤 إرسال الإسناد للوكيل';if(!confirm('تعذر الإرسال المباشر (تحقق من الإنترنت). هل ترسله عبر واتساب بدلاً من ذلك؟'))return}
+  }
+  sendWA();
+}
+async function sendWA(){
+  if(needSig())return;
+  const c=await code(),t=msg(c);
+  const url='https://wa.me/'+(P.wa||'')+'?text='+encodeURIComponent(t);
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+window.addEventListener('resize',size);
+render();
+<\/script></body></html></script>
+<script>
+function b64u(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function ub64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function enc(o){const by=new TextEncoder().encode(JSON.stringify(o));if(typeof CompressionStream!=='undefined'){try{const st=new Blob([by]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}catch(e){}}return 'p'+b64u(by)}
+async function dec(c){let b=ub64(c.slice(1));if(c[0]==='z'){const st=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));b=new Uint8Array(await new Response(st).arrayBuffer())}return JSON.parse(new TextDecoder().decode(b))}
+
+const $=s=>document.querySelector(s);
+function formHTML(p){
+  let t=$('#tplForm').textContent.replace(/<\\\/script>/g,'</'+'script>');
+  const codec=[b64u,ub64,enc,dec].map(f=>f.toString()).join('\n');
+  return t.split('__PKG__').join(JSON.stringify(p).replace(/</g,'\\u003c')).split('__CODEC__').join(codec);
+}
+
+(async()=>{
+  const h=location.hash||'';
+  const m=document.getElementById('m');
+  if(!h.startsWith('#f=')){m.innerHTML='<b style="color:#0d6b62;font-size:18px">ثانوية الفزاري – مسارات</b><p>هذه الصفحة تفتح نماذج إسناد المواد المرسلة من وكيل الشؤون التعليمية.<br>افتح الرابط الذي وصلك في الواتساب كاملاً.</p>';return}
+  try{const p=await dec(h.slice(3));const html=formHTML(p);document.open();document.write(html);document.close()}
+  catch(e){m.innerHTML='<b style="color:#c23b3b">تعذر فتح النموذج</b><p>الرابط ناقص أو المتصفح قديم. اطلب من الوكيل إعادة إرسال الرابط، أو افتحه في متصفح Chrome أو Safari.</p>'}
+})();
+</script></body></html>
