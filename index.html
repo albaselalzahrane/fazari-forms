@@ -122,7 +122,7 @@ function bind(){
   const cp=document.getElementById('copy');if(cp)cp.onclick=async()=>{const c=await code();try{await navigator.clipboard.writeText(msg(c));toast('تم نسخ الرمز — الصقه في واتساب للوكيل')}catch(e){prompt('انسخ النص التالي:',c)}};
   const cl=document.getElementById('clr');if(cl)cl.onclick=()=>{if(confirm('مسح جميع الإسنادات في هذا النموذج؟')){A={};persist();render()}};
 }
-async function code(){return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts})}
+async function code(){const tn={};for(const k in A)if(TB[A[k]])tn[A[k]]=TB[A[k]].n;return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,tn,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts})}
 function sigDraw(cv){const c=cv.getContext('2d');c.clearRect(0,0,600,200);c.strokeStyle='#123';c.lineWidth=4;c.lineCap='round';c.lineJoin='round';SIG.forEach(st=>{c.beginPath();for(let i=0;i<st.length;i+=2){const x=st[i]*2,y=st[i+1]*2;i?c.lineTo(x,y):c.moveTo(x,y)}if(st.length===2)c.lineTo(st[0]*2+1,st[1]*2);c.stroke()})}
 function sigInit(){
   const cv=document.getElementById('sig');if(!cv)return;sigDraw(cv);let cur=null;
