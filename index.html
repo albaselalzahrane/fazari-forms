@@ -21,7 +21,7 @@ button,textarea{font-family:inherit;font-size:14px}
 .bar{height:9px;background:#e8eeed;border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pr)}
 .chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12.5px;font-weight:700}
 .c-done{background:#e2f4ea;color:var(--ok)}.c-part{background:#fdf1dc;color:var(--part)}.c-none{background:#fbe5e5;color:var(--no)}
-.tch{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
+.tch{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:7px;max-height:32vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .tc{min-width:0;border:2px solid var(--line);border-radius:11px;padding:7px 9px;background:#fff;cursor:pointer;text-align:right}
 .tgh{grid-column:1/-1;font-weight:700;color:var(--gold);font-size:13px;margin-top:6px;border-bottom:1px solid var(--line);padding-bottom:2px}
 .tc.sel{border-color:var(--gold);background:#fffaf0}
@@ -98,7 +98,9 @@ function render(){
   if(EMB) h+='<div class="mut" style="text-align:center;margin-bottom:20px">✓ التعديلات تُحفظ في البرنامج تلقائياً</div>';
   else h+='<div class="card"><div class="row"><button class="btn w" id="send">📤 إرسال الإسناد للوكيل</button>'+(P.sync?'<button class="btn s" id="wa">نسخة عبر واتساب</button>':'')+'<button class="btn s" id="copy">نسخ رمز الإسناد</button><button class="btn s" id="clr">مسح الكل</button></div><div id="sent" style="display:none;margin-top:8px;background:#e2f4ea;color:#1e8e4e;border-radius:9px;padding:9px;font-weight:700">✓ تم إرسال الإسناد ويظهر الآن في برنامج الوكيل'+(SENT?' — '+SENT.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):'')+'</div><div class="mut" style="margin-top:6px">يمكنك الإرسال أكثر من مرة؛ آخر إرسال هو المعتمد.</div></div>';
   h+='</div>';
+  const tl=document.querySelector('.tch'),tlTop=tl?tl.scrollTop:0;
   document.getElementById('app').innerHTML=h;
+  const tl2=document.querySelector('.tch');if(tl2)tl2.scrollTop=tlTop;
   bind(); sigInit(); size();
 }
 function setK(k,id){if(id)A[k]=id;else delete A[k];persist();render()}
@@ -119,7 +121,7 @@ function bind(){
   const sd=document.getElementById('send');if(sd)sd.onclick=send;
   const wb=document.getElementById('wa');if(wb)wb.onclick=sendWA;
   const ok=document.getElementById('sent');if(ok&&SENT)ok.style.display='block';
-  const cp=document.getElementById('copy');if(cp)cp.onclick=async()=>{const c=await code();try{await navigator.clipboard.writeText(msg(c));toast('تم نسخ الرمز — الصقه في واتساب للوكيل')}catch(e){prompt('انسخ النص التالي:',c)}};
+  const cp=document.getElementById('copy');if(cp)cp.onclick=async()=>{if(needAssign())return;const c=await code();try{await navigator.clipboard.writeText(msg(c));toast('تم نسخ الرمز — الصقه في واتساب للوكيل')}catch(e){prompt('انسخ النص التالي:',c)}};
   const cl=document.getElementById('clr');if(cl)cl.onclick=()=>{if(confirm('مسح جميع الإسنادات في هذا النموذج؟')){A={};persist();render()}};
 }
 async function code(){const tn={};for(const k in A)if(TB[A[k]])tn[A[k]]=TB[A[k]].n;return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,tn,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts})}
@@ -134,8 +136,10 @@ function sigInit(){
 }
 function msg(c){const r=req(),d=done();return 'إسناد قسم '+P.dept.name+' — '+P.school+'\n'+P.term+' '+P.year+'\nالمسند: '+d+' من '+r+' حصة ('+stat()[1]+')\n\nرمز الإسناد (يُلصق في البرنامج كما هو):\n'+c}
 let SENT=null;
+function needAssign(){if(done())return false;alert('لم تُسند أي شعبة بعد.\nاختر المعلم ثم المس الشعب التي يدرّسها، وبعدها أرسل.');return true}
 function needSig(){if(SIG.length)return false;toast('وقّع في مربع التوقيع أولاً');const c=document.getElementById('sig');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});return true}
 async function send(){
+  if(needAssign())return;
   if(needSig())return;
   if(P.sync){
     const b=document.getElementById('send');b.disabled=true;b.textContent='جارٍ الإرسال...';
@@ -150,6 +154,7 @@ async function send(){
   sendWA();
 }
 async function sendWA(){
+  if(needAssign())return;
   if(needSig())return;
   const c=await code(),t=msg(c);
   const url='https://wa.me/'+(P.wa||'')+'?text='+encodeURIComponent(t);
