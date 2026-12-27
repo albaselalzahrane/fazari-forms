@@ -51,7 +51,7 @@ const EMB=!!P.emb, KEY='fzform_'+P.dept.id+'_'+P.ts;
 let A={}, NOTE=P.note||'', BR=null;
 for(const k in (P.assign||{})) A[k]=P.assign[k];
 let SIG=[];
-if(!EMB){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){A=d.a||{};NOTE=d.n||'';SIG=d.g||[]}}catch(e){}}
+if(!EMB&&!P.rv){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){A=d.a||{};NOTE=d.n||'';SIG=d.g||[]}}catch(e){}}
 const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const G={};P.grades.forEach(g=>G[g.id]=g);
 const TB={};P.teachers.forEach(t=>TB[t.id]=t);
@@ -69,6 +69,7 @@ function persist(){
 }
 function size(){if(EMB)parent.postMessage({type:'fz-h',h:document.documentElement.scrollHeight},'*')}
 function render(){
+  if(P.rv)return renderRV();
   const r=req(),d=done(),st=stat(),pct=r?Math.round(d*100/r):0;
   let h='';
   if(!EMB) h+='<div class="hd"><b>نموذج إسناد قسم '+E(P.dept.name)+'</b><span>'+E(P.school)+' — '+E(P.term)+' '+E(P.year)+(P.dept.head?' — رئيس القسم: '+E(P.dept.head):'')+'</span></div>';
@@ -103,6 +104,28 @@ function render(){
   const tl2=document.querySelector('.tch');if(tl2)tl2.scrollTop=tlTop;
   bind(); sigInit(); size();
 }
+/* وضع المراجعة والموافقة: يعرض الإسناد دون تعديل */
+let RVOK=null;
+function renderRV(){
+  const r=req(),d=done(),st=stat();
+  let h='<div class="hd"><b>مراجعة واعتماد إسناد قسم '+E(P.dept.name)+'</b><span>'+E(P.school)+' — '+E(P.term)+' '+E(P.year)+(P.dept.head?' — رئيس القسم: '+E(P.dept.head):'')+'</span></div><div class="w">';
+  h+='<div class="card steps"><b>المطلوب:</b><br>١- اطّلع على التوزيع مع معلمي القسم.<br>٢- اختر «موافقون» أو «لدينا ملاحظات» واكتبها.<br>٣- وقّع ثم اضغط «إرسال الرأي للوكيل».<br><span class="mut">هذه الصفحة للمراجعة فقط، ولا تغيّر الإسناد.</span></div>';
+  h+='<div class="card"><div class="row" style="justify-content:space-between"><b>المسند '+d+' من '+r+' حصة</b><span class="chip c-'+st[0]+'">'+st[1]+'</span></div></div>';
+  P.teachers.forEach(t=>{h+='<div class="card"><div class="row" style="justify-content:space-between"><b>'+E(t.n)+'</b><span class="mut">النصاب: '+(t.total||0)+' / '+t.q+'</span></div>'+((t.items&&t.items.length)?t.items.map(x=>'<div style="margin-top:4px;font-size:13.5px">• '+E(x[0])+': <b dir="ltr">'+E(x[1])+'</b></div>').join(''):'<div class="mut">لا توجد حصص مسندة</div>')+'</div>'});
+  h+='<div class="card"><b>رأي القسم</b><div class="row" style="margin:8px 0"><button class="btn '+(RVOK===true?'w':'s')+'" id="rvy">✅ موافقون</button><button class="btn '+(RVOK===false?'w':'s')+'" id="rvn">✏️ لدينا ملاحظات</button></div><textarea id="note" placeholder="الملاحظات أو المقترحات">'+E(NOTE)+'</textarea></div>';
+  h+='<div class="card"><div class="row" style="justify-content:space-between"><b>✍️ توقيع رئيس القسم</b><button class="btn s sm" id="sigc">مسح التوقيع</button></div><div class="mut" style="margin:4px 0 6px">وقّع بإصبعك داخل المربع</div><canvas id="sig" width="600" height="200" style="width:100%;max-width:420px;aspect-ratio:3/1;border:1.5px dashed #b08a3e;border-radius:10px;background:#fffdf7;touch-action:none;display:block"></canvas><div style="margin-top:4px;font-size:13px">'+E(P.dept.head||'رئيس القسم')+'</div></div>';
+  h+='<div class="card"><div class="row"><button class="btn w" id="send">📤 إرسال الرأي للوكيل</button></div><div id="sent" style="display:none;margin-top:8px;background:#e2f4ea;color:#1e8e4e;border-radius:9px;padding:9px;font-weight:700">✓ وصل رأيكم للوكيل</div></div></div>';
+  document.getElementById('app').innerHTML=h;
+  document.getElementById('rvy').onclick=()=>{RVOK=true;render()};
+  document.getElementById('rvn').onclick=()=>{RVOK=false;render()};
+  const n=document.getElementById('note');n.oninput=()=>{NOTE=n.value;persist()};
+  document.getElementById('send').onclick=()=>{
+    if(RVOK===null){alert('اختر أولاً: موافقون، أو لدينا ملاحظات.');return}
+    if(RVOK===false&&!NOTE.trim()){alert('اكتب ملاحظاتكم ثم أرسل.');return}
+    send()};
+  if(SENT)document.getElementById('sent').style.display='block';
+  sigInit(); size();
+}
 function setK(k,id){if(id)A[k]=id;else delete A[k];persist();render()}
 function pick(k){
   const sid=k.split('|')[0],sb=SB[sid];
@@ -124,7 +147,7 @@ function bind(){
   const cp=document.getElementById('copy');if(cp)cp.onclick=async()=>{if(needAssign())return;const c=await code();try{await navigator.clipboard.writeText(msg(c));toast('تم نسخ الرمز — الصقه في واتساب للوكيل')}catch(e){prompt('انسخ النص التالي:',c)}};
   const cl=document.getElementById('clr');if(cl)cl.onclick=()=>{if(confirm('مسح جميع الإسنادات في هذا النموذج؟')){A={};persist();render()}};
 }
-async function code(){const tn={};for(const k in A)if(TB[A[k]])tn[A[k]]=TB[A[k]].n;return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,tn,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts})}
+async function code(){const tn={};for(const k in A)if(TB[A[k]])tn[A[k]]=TB[A[k]].n;return 'FZR2:'+await enc({v:1,d:P.dept.id,a:A,tn,n:NOTE,g:SIG,by:P.dept.head||'',t:Date.now(),k:P.ts,...(P.rv?{rv:1,ok:RVOK}:{})})}
 function sigDraw(cv){const c=cv.getContext('2d');c.clearRect(0,0,600,200);c.strokeStyle='#123';c.lineWidth=4;c.lineCap='round';c.lineJoin='round';SIG.forEach(st=>{c.beginPath();for(let i=0;i<st.length;i+=2){const x=st[i]*2,y=st[i+1]*2;i?c.lineTo(x,y):c.moveTo(x,y)}if(st.length===2)c.lineTo(st[0]*2+1,st[1]*2);c.stroke()})}
 function sigInit(){
   const cv=document.getElementById('sig');if(!cv)return;sigDraw(cv);let cur=null;
