@@ -166,22 +166,45 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 addEventListener('focus',()=>{if(standby)reclaim()});addEventListener('online',()=>{if(live)sync()});
 addEventListener('beforeunload',e=>{if(live&&pending()){sync();e.preventDefault();e.returnValue=''}});
 /* ---------- فتح الدليل ---------- */
-let blob=null,dek=null;
-async function loadGuide(onp){if(blob)return blob;const m=await(await fetch('m.json',{cache:'no-store'})).json();const key=await crypto.subtle.importKey('raw',un64(dek),'AES-GCM',false,['decrypt']);let cache=null;try{cache=await caches.open('fzg')}catch(_){}
+let blob=null,dek=null,man=null,madUrl=null;
+async function loadGuide(onp){if(blob)return blob;const m=man=await(await fetch('m.json',{cache:'no-store'})).json();const key=await crypto.subtle.importKey('raw',un64(dek),'AES-GCM',false,['decrypt']);let cache=null;try{cache=await caches.open('fzg')}catch(_){}
  const parts=[];let got=0;const names=m.parts.map(p=>'d/'+p.h+'.bin');
  for(const[i,p]of m.parts.entries()){let r=await cache?.match(names[i]);let u;if(r)u=new Uint8Array(await r.arrayBuffer());
   if(!u){r=await fetch(names[i]);if(!r.ok)throw new NetErr('part');const rd=r.body.getReader(),ch=[];for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;onp?.(Math.min(got/m.size,1))}u=new Uint8Array(await new Blob(ch).arrayBuffer())}else{got+=u.length;onp?.(Math.min(got/m.size,1))}
   parts.push(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode(m.v+'/'+i)},key,u.subarray(12))));if(!r?.fromC)try{if(!await cache?.match(names[i]))await cache?.put(names[i],new Response(u))}catch(_){}}
- try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n)))await cache.delete(k)}catch(_){}
+ try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n))&&!(m.mad&&k.url.endsWith(m.mad.h+'.bin')))await cache.delete(k)}catch(_){}
  const html=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).blob();const hd=await html.slice(0,4096).text(),at=hd.search(/<head[^>]*>/i);if(at<0)throw Error('head');const cut=enc.encode(hd.slice(0,at)+hd.slice(at).match(/^<head[^>]*>/i)[0]).length;
  blob=URL.createObjectURL(new Blob([html.slice(0,cut),BOOT,html.slice(cut)],{type:'text/html;charset=utf-8'}));return blob}
+/* برنامج متابعة مدرستي: محتوى مشفر مستقل يُجلب عند فتحه */
+const loadMad=async()=>{if(madUrl)return madUrl;const m=man?.mad;if(!m)throw Error('mad');const n='d/'+m.h+'.bin';let c=null,x=null;try{c=await caches.open('fzg');x=await c.match(n)}catch(_){}if(!x){x=await fetch(n);if(!x.ok)throw new NetErr('part')}const u=new Uint8Array(await x.arrayBuffer());
+ const key=await crypto.subtle.importKey('raw',un64(dek),'AES-GCM',false,['decrypt']),z=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode('mad/'+m.v)},key,u.subarray(12));try{await c?.put(n,new Response(u))}catch(_){}
+ const h=await pipe(z,new DecompressionStream('gzip')).text();return madUrl=URL.createObjectURL(new Blob([h.replace(/<head[^>]*>/i,x=>x+BOOT)],{type:'text/html;charset=utf-8'}))};
+const addMad=d=>{const b=[...d.querySelectorAll('#fz7HomeGrid [data-fz7-route="madrasati"]')].find(x=>x.classList.contains('fz7Half'));if(!b||d.getElementById('madFollow')||!man?.mad)return;
+ const S=d.createElement('section');S.id='madFollow';S.className='page';S.innerHTML=`<style>#madFollow.active{position:fixed!important;inset:0!important;z-index:2147483000!important;margin:0!important;padding:0!important;background:#fff!important;display:block!important}#madFollow iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}#madFollow .mb{position:fixed;left:12px;bottom:12px;z-index:3;display:flex;gap:8px}#madFollow button{border:1px solid #c9a24c;background:#0c3442;color:#f3dfa6;font:700 13px Tahoma;padding:8px 14px;border-radius:10px;box-shadow:0 4px 14px #0004;cursor:pointer}@media print{#madFollow .mb{display:none!important}}</style><p style="padding:40px 18px;text-align:center;font:700 16px Tahoma;color:#0c3442"></p><iframe title="متابعة مدرستي" style="display:none" allow="clipboard-write"></iframe><div class="mb"><button type="button">⟵ العودة للدليل</button><button type="button">السجل السابق</button></div>`;
+ d.getElementById('madrasatunaPage').before(S);b.removeAttribute('onclick');b.dataset.fz7Route='madFollow';b.title='متابعة منصة مدرستي';b.setAttribute('aria-label','متابعة منصة مدرستي');const w=d.defaultView,[bk,old]=S.querySelectorAll('.mb button'),f=S.querySelector('iframe'),t=S.querySelector('p');
+ bk.onclick=()=>w.openPage('home');old.onclick=()=>{w.openPage('home');w.fz160Open()};let on=false;const go=async()=>{if(on)return;on=true;t.textContent='جارٍ فتح متابعة مدرستي…';try{const u=await loadMad();f.onload=()=>{f.style.display='block'};f.src=u}catch(e){on=false;console.error(e);t.textContent='تعذر الفتح. تأكد من الإنترنت، ثم ارجع للدليل وافتحها مرة ثانية.'}};
+ new w.MutationObserver(()=>{if(S.classList.contains('active'))go()}).observe(S,{attributes:true,attributeFilter:['class']})};
+/* الوصل مع البرنامج المثبت (الإضافة) على نفس الجهاز */
+const MDB='fz_madrasati_v1',MSC={version:1,stores:[{name:'docs',keyPath:null,autoIncrement:false,indices:[]}]},fzm=new BroadcastChannel('fzm');let extOn=false;
+const canon=x=>Array.isArray(x)?'['+x.map(v=>canon(v===undefined?null:v)).join()+']':x&&typeof x==='object'?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join()+'}':JSON.stringify(x);
+const hsh=x=>{const s=canon(x);let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const toExt=m=>postMessage({fzw:2,...m},location.origin),madReady=()=>live&&![...blocked].some(k=>k.includes('"'+MDB+'"'));
+window.FZM={openExt:()=>{if(extOn)toExt({t:'open'});return extOn}};
+fzm.onmessage=e=>{if(e.data==='web'){dirty.add(MDB+'|docs');if(live&&extOn)toExt({t:'changed'})}};
+addEventListener('message',async e=>{const m=e.data;if(e.source!==window||e.origin!==location.origin||m?.fzw!==1)return;
+ if(m.t==='here'){extOn=true;if(live)toExt({t:'live'});return}if(!m.q)return;const back=x=>toExt({q:m.q,...x});if(!madReady())return back({no:1});
+ let db;try{db=await ensure(MDB,MSC);if(m.t==='list'){const o=db.transaction('docs').objectStore('docs'),[k,v]=await Promise.all([P(o.getAllKeys()),P(o.getAll())]);const h={};k.forEach((x,i)=>h[x]=hsh(v[i]));back({h})}
+  else if(m.t==='get'){const o=db.transaction('docs').objectStore('docs'),d={};await Promise.all(m.p.map(async p=>{const v=await P(o.get(p));if(v!==undefined)d[p]=v}));back({d})}
+  else if(m.t==='put'){const t=db.transaction('docs','readwrite'),o=t.objectStore('docs'),w=done(t),ok=[];for(const[p,v,h]of m.d){const q=o.get(p);q.onsuccess=()=>{if((q.result===undefined?'':hsh(q.result))!==h)return;v===null?o.delete(p):o.put(v,p);ok.push(p)}}await w;dirty.add(MDB+'|docs');if(ok.length)fzm.postMessage('ext');back({ok});sync()}
+ }catch(x){console.error('fzm',x);back({no:1})}finally{db?.close()}});
+const goLive=()=>{live=true;toExt({t:'hi'})};
 const stopGuide=()=>{fr.hidden=true;fr.src='about:blank'};
 /* مدرستنا تتنقل بروابط #، فتحتاج صفحة لها عنوان حقيقي بدل srcdoc */
 const fixMt=()=>{const f=fr.contentDocument?.getElementById('fzMtFrame');if(f)Object.defineProperty(f,'srcdoc',{configurable:true,set(){f.src=new URL('mt.html',location.href).href}})};
-const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();r()};fr.hidden=false;bar.hidden=false;fr.src=u});
+const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();try{addMad(fr.contentDocument)}catch(e){console.error(e)}r()};fr.hidden=false;bar.hidden=false;fr.src=u});
 const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class="pg"><i></i></div>';box.children[0].textContent='الدليل التنظيمي';box.children[1].textContent=t;return p=>{box.querySelector('i').style.width=Math.round(p*100)+'%'}};
 async function start(){live=false;standby=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');await bigLoad();sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
-  const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;live=true;hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
+  const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;goLive();hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
   after(r);
   if(!r.count)importer(true)}
  catch(e){console.error(e);if(e instanceof AuthErr){setSess(null);return login(e.message==='owner'?'هذا الحساب ليس حساب صاحب الدليل.':'')}msg('تعذّر فتح الدليل',e instanceof NetErr?'لا يوجد اتصال بالموقع. تأكد من الإنترنت ثم حاول مرة ثانية.':'حصل خطأ أثناء الفتح: '+e.message,'حاول مرة ثانية',start)}}
@@ -193,8 +216,8 @@ const verify=async()=>{if(!live||checking||claiming)return;checking=true;try{con
 const swap=async(text,passive)=>{const p=progress(text);stopGuide();await sleep(300);await bigLoad();const r=await pull(p,passive);await runGuide(blob);cover.hidden=true;hook(fr.contentWindow);return r};
 const reclaim=()=>claiming??=(async()=>{const t=setTimeout(()=>progress('لحظة، نتأكد من آخر شغلك…'),350);let cut=false;
  try{await busy;await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent});const x=await rpc('guide_state',{p_sid:sid});clearTimeout(t);
-  if(x.rev===myRev){standby=false;live=true;cover.hidden=true;say('كل شغلك محفوظ');sync();return}
-  cut=true;const r=await swap('جارٍ جلب آخر شغلك من جهازك الثاني…');dirty.clear();fullDue=true;standby=false;live=true;act();await sync(true);after(r)}
+  if(x.rev===myRev){standby=false;goLive();cover.hidden=true;say('كل شغلك محفوظ');sync();return}
+  cut=true;const r=await swap('جارٍ جلب آخر شغلك من جهازك الثاني…');dirty.clear();fullDue=true;standby=false;goLive();act();await sync(true);after(r)}
  catch(e){clearTimeout(t);console.error(e);if(e instanceof AuthErr){standby=false;setSess(null);return login('انتهت مدة الدخول. ادخل من جديد وشغلك محفوظ.')}
   if(cut){standby=false;return msg('لم يكتمل التحديث','لم نصل إلى آخر شغلك. تأكد من الإنترنت ثم حاول.','حاول مرة ثانية',start)}
   /* بلا اتصال: يكمل محليًا، وعند رجوع الاتصال تُقارن النسختان */
@@ -214,7 +237,7 @@ function setup(){form('إنشاء الدخول','اكتب رمز التفعيل�
   const r=await req('/functions/v1/guide-setup',{code:c,email:await mail(u),password:p});if(!r.ok){const e=r.j?.error;throw Error(e==='bad_code'?'الرمز غير صحيح أو استُخدم من قبل أو انتهت مدته.':e==='weak'?'اختر كلمة مرور أقوى.':'لم يكتمل الإنشاء. حاول مرة ثانية.')}await signIn(u,p)})}
 async function logout(idle){if(standby){if(idle&&!pending())live=true,standby=false;else if(idle){standby=false;stopGuide();setSess(null);return login('أُقفل الدليل لعدم الاستخدام. ادخل لتكمل.')}else await reclaim()}if(!live)return;stopGuide();progress('جارٍ حفظ شغلك قبل الخروج…');await sleep(300);const ok=await sync(true);if(!live){if(standby){standby=false;setSess(null);login('خرجت. آخر تعديل على هذا الجهاز لم يُرفع لأن الدليل مفتوح على جهاز آخر، ادخل من هنا ليُرفع.')}return}live=false;
  if(!ok){live=true;if(idle){live=false;setSess(null);return login('أُقفل الدليل لعدم الاستخدام. بعض شغلك لم يُرفع بعد وهو محفوظ على هذا الجهاز، ادخل ليكتمل رفعه.')}msg('لم يكتمل الحفظ','تعذّر رفع آخر شغلك، فلم نخرجك ولم نمسح شيئًا. تأكد من الإنترنت.','ارجع للدليل',async()=>{cover.hidden=true;await runGuide(blob)});return}
- const t=sess?.a;localStorage.clear();for(const n of await dbNames())indexedDB.deleteDatabase(n);await bigRun;bigDb?.close();bigDb=null;indexedDB.deleteDatabase('fzg_big');bdb?.close();bdb=null;indexedDB.deleteDatabase('fzg_sync');base.clear();lastL.clear();if(t)req('/auth/v1/logout?scope=local',{},t).catch(()=>{});setSess(null);if(blob){URL.revokeObjectURL(blob);blob=null}dek=null;
+ const t=sess?.a;localStorage.clear();for(const n of await dbNames())indexedDB.deleteDatabase(n);await bigRun;bigDb?.close();bigDb=null;indexedDB.deleteDatabase('fzg_big');bdb?.close();bdb=null;indexedDB.deleteDatabase('fzg_sync');base.clear();lastL.clear();if(t)req('/auth/v1/logout?scope=local',{},t).catch(()=>{});setSess(null);if(blob){URL.revokeObjectURL(blob);blob=null}if(madUrl){URL.revokeObjectURL(madUrl);madUrl=null}dek=null;
  login(idle?'أُقفل الدليل لعدم الاستخدام، وكل شغلك محفوظ.':'خرجت، وكل شغلك محفوظ على الموقع.')}
 /* ---------- نقل البيانات من ملف الدليل القديم ---------- */
 function importer(first){cover.hidden=false;box.innerHTML=`<h1>نقل بيانات الدليل القديم</h1><p>${first?'الموقع جاهز وفارغ من سجلاتك. انقلها من اللابتوب:':'أضف سجلات جهاز آخر إلى الموقع:'}</p><ol><li>افتح ملف الدليل القديم على جهازك، بنفس المتصفح اللي تشتغل عليه.</li><li>اضغط الشريط الأبيض أعلى الصفحة، ثم «تنزيل نسخة احتياطية شاملة».</li><li>ارجع هنا واختر الملف اللي نزل.</li></ol><input type="file" id="bf" accept=".json,application/json" aria-label="ملف النسخة الاحتياطية"><p class="err" role="alert"></p><div id="ch" hidden><p id="cs"></p><button class="go" id="g1">هذا جهازي الأساسي، اعتمد بياناته</button><button class="go" id="g2" style="background:#cfe3ea">أضف الناقص فقط</button></div><button class="alt" id="cx">${first?'ابدأ بدون نقل الآن':'رجوع للدليل'}</button>`;
