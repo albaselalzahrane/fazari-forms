@@ -62,17 +62,20 @@ async function localText(k){if(hc&&k[0]==='R'){const[d,s,key]=JSON.parse(k.slice
  if(kind==='S'){const n=k.slice(2);if(!(await dbNames()).includes(n))return null;const db=await openOld(n);try{return JSON.stringify(schemaOf(db))}finally{db.close()}}
  const[d,s,key]=JSON.parse(k.slice(2));if(!(await dbNames()).includes(d))return null;const db=await openOld(d);try{if(!db.objectStoreNames.contains(s))return null;const o=db.transaction(s,'readonly').objectStore(s),q=unpack(key);if(await P(o.getKey(q))===undefined)return null;return JSON.stringify(await pack(await P(o.get(q))))}finally{db.close()}}
 /* كتابة خريطة مفاتيح→نصوص (null يعني حذف) في مخزن الجهاز */
-async function writeLocal(map){const bad=[],by={};
+let why={};const note=(d,e)=>{const m=(e?.name||'Error')+': '+String(e?.message||e).slice(0,90);(why[d]??={})[m]=(why[d][m]||0)+1};
+const putRows=async(db,s,rows)=>{const t=db.transaction(s,'readwrite'),o=t.objectStore(s),w=done(t);w.catch(()=>{});try{for(const[,key,v]of rows){const q=unpack(key);if(v==null)o.delete(q);else{const x=unpack(JSON.parse(v));o.keyPath===null?o.put(x,q):o.put(x)}}}catch(e){try{t.abort()}catch(_){}throw e}await w};
+async function writeLocal(map){const bad=[],by={};why={};
  for(const[k,v]of map)if(k[0]==='S'&&v!=null)(by[k.slice(2)]??={rows:[]}).sc=JSON.parse(v);
- for(const[k,v]of map){if(k[0]==='L'){const n=k.slice(2);try{v==null?localStorage.removeItem(n):localStorage.setItem(n,v)}catch(e){bad.push(k)}}
+ for(const[k,v]of map){if(k[0]==='L'){const n=k.slice(2);try{v==null?localStorage.removeItem(n):localStorage.setItem(n,v)}catch(e){note('localStorage',e);bad.push(k)}}
   else if(k[0]==='R'){const[d,s,key]=JSON.parse(k.slice(2));(by[d]??={rows:[]}).rows.push([s,key,v,k])}}
  for(const d in by){let db;try{if(!by[d].sc&&!(await dbNames()).includes(d)){const v=await rpc('guide_get',{p_keys:['S|'+d]});if(!v[0]?.v)throw Error('schema');by[d].sc=JSON.parse(await unzip(v[0].v))}
    db=by[d].sc?await ensure(d,by[d].sc):await openOld(d);const g={};for(const r of by[d].rows)(g[r[0]]??=[]).push(r);
    for(const s in g){if(!db.objectStoreNames.contains(s)){bad.push(...g[s].map(r=>r[3]));continue}
-    for(let i=0;i<g[s].length;i+=300){const t=db.transaction(s,'readwrite'),o=t.objectStore(s),w=done(t);for(const[,key,v]of g[s].slice(i,i+300)){const q=unpack(key);if(v==null)o.delete(q);else{const x=unpack(JSON.parse(v));o.keyPath===null?o.put(x,q):o.put(x)}}await w}}
-  }catch(e){if(e instanceof NetErr||e instanceof AuthErr)throw e;bad.push(...by[d].rows.map(r=>r[3]))}finally{db?.close()}}
+    for(let i=0;i<g[s].length;i+=300){const c=g[s].slice(i,i+300);try{await putRows(db,s,c)}catch(_){for(const x of c)try{await putRows(db,s,[x])}catch(e){note(d+'/'+s,e);bad.push(x[3])}}}}
+  }catch(e){if(e instanceof NetErr||e instanceof AuthErr)throw e;note(d,e);bad.push(...by[d].rows.map(r=>r[3]))}finally{db?.close()}}
  return bad}
 /* ---------- سجل المزامنة ---------- */
+let blocked=new Set();
 let bdb=null,base=new Map(),lastL=new Map(),sid='',live=false,dirty=new Set(),fullDue=true,busy=null,lastFull=0,problem='';
 const openBase=async()=>{if(bdb)return;const r=indexedDB.open('fzg_sync',1);r.onupgradeneeded=()=>r.result.createObjectStore('base');bdb=await P(r);bdb.onversionchange=()=>{bdb?.close();bdb=null}};
 const loadBase=async()=>{await openBase();const o=bdb.transaction('base').objectStore('base');const[k,v]=await Promise.all([P(o.getAllKeys()),P(o.getAll())]);base=new Map(k.map((x,i)=>[x,v[i]]))};
@@ -92,13 +95,14 @@ async function collect(full){const q=new Map(),now=new Map();for(let i=0;i<local
  if(full||only.size){dirty.clear();let seen=new Set();
   try{await readDbs(only,async(k,v,store)=>{if(k===null){const[d,s]=[store.slice(0,store.indexOf('|')),store.slice(store.indexOf('|')+1)],pre='R|'+JSON.stringify([d,s]).slice(0,-1)+',';for(const[x,b]of base)if(x.startsWith(pre)&&b.h!=='-'){total++;if(!seen.has(x)){q.set(x,null);gone++}}seen=new Set();return}
    if(k[0]==='R')seen.add(k);if(base.get(k)?.h!==await hex(v))q.set(k,v)})}catch(e){only?.forEach(x=>dirty.add(x));if(full)fullDue=true;throw e}}
+ for(const k of blocked)q.delete(k);
  /* حماية: لو فرغ مخزن المتصفح فجأة لا نعتبره حذفًا */
  if(gone>25&&gone>(lastL.size+total)*.5)throw Error('wiped');
  return{q,now,only}}
 const say=(t,c='')=>{st.className=c;st.lastElementChild.textContent=t};
 const sync=(full=false)=>busy=(busy||Promise.resolve()).catch(()=>{}).then(async()=>{if(!live)return true;full=full||fullDue;let c;
  try{c=await collect(full);if(full){fullDue=false;lastFull=Date.now()}
-  if(c.q.size){say('جارٍ الحفظ…','w');await push(c.q)}lastL=c.now;problem='';say('كل شغلك محفوظ');return true}
+  if(c.q.size){say('جارٍ الحفظ…','w');await push(c.q)}lastL=c.now;problem='';blocked.size?say(`محفوظ، وينقص هذا الجهاز ${blocked.size} سجلًا`,'w'):say('كل شغلك محفوظ');return true}
  catch(e){c?.only?.forEach(x=>dirty.add(x));if(full)fullDue=true;problem=e.message;
   if(e instanceof Moved){moved();return false}if(e instanceof AuthErr){live=false;login('انتهت مدة الدخول. ادخل من جديد وشغلك محفوظ على هذا الجهاز.');return false}
   if(e.message==='wiped'){live=false;stopGuide();msg('بيانات المتصفح مُسحت','مُسحت بيانات هذا المتصفح أثناء العمل. نسختك المحفوظة على الموقع سليمة، اضغط لاسترجاعها.','استرجع بياناتي',start);return false}
@@ -116,7 +120,7 @@ async function pull(onp){await loadBase();const remote=new Map();for(let a='';;)
  for(const r of need){if(r.n>CH){let v='';for(let p=1;p<=r.n;p+=CH){v+=await rpc('guide_get_part',{p_k:r.k,p_from:p,p_len:CH});onp?.((got+v.length)/tot)}got+=r.n;await take(r.k,r.rev,v);continue}
   if(bt.length>=200||sz+r.n>CH)await flush();bt.push(r);sz+=Math.max(r.n,0)}await flush();for(const x of hc.values())x?.close();hc=null;
  for(const[k,t]of conf)await rpc('guide_conflict',{p_sid:sid,p_k:k,p_v:await zip(t)});
- const bad=new Set(await writeLocal(out)),rows=[];for(const[k,t]of out)if(!bad.has(k))rows.push([k,{h:await H(t),rev:revs.get(k)}]);await saveBase(rows);await dropBase(bad);
+ const bad=new Set(await writeLocal(out)),rows=[];for(const[k,t]of out)if(!bad.has(k))rows.push([k,{h:await H(t),rev:revs.get(k)}]);await saveBase(rows);await dropBase(bad);blocked=bad;
  lastL=new Map();for(const[k,b]of base)if(k[0]==='L'&&b.h!=='-'){const t=localStorage.getItem(k.slice(2));if(t!==null&&await H(t)===b.h)lastL.set(k.slice(2),t)}
  return{count:remote.size,conf:conf.length,bad:bad.size}}
 /* ---------- مراقبة نوافذ الدليل ---------- */
@@ -148,7 +152,7 @@ const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class=
 async function start(){live=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
   const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;live=true;hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
   if(r.conf)alert('وُجد في هذا الجهاز '+r.conf+' من التعديلات القديمة تختلف عن آخر نسخة على الموقع. فُتحت نسخة الموقع، وحُفظت التعديلات القديمة جانبًا للرجوع إليها.');
-  if(r.bad)alert('تعذّر وضع '+r.bad+' من السجلات في هذا المتصفح. نسختها على الموقع سليمة.');
+  if(r.bad){const w=Object.entries(why).map(([d,m])=>d+' ← '+Object.entries(m).map(([k,n])=>n+' × '+k).join('، ')).join('\n');msg('سجلات لم تدخل هذا الجهاز',`${r.bad} سجلًا لم يقبلها هذا المتصفح. نسختها على الموقع سليمة ومحمية، ولن يكتب هذا الجهاز فوقها.`,'أكمل بالباقي',()=>cover.hidden=true);const p=document.createElement('p');p.dir='ltr';p.style.cssText='font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;margin-top:16px';p.textContent=w;box.append(p)}
   if(!r.count)importer(true)}
  catch(e){console.error(e);if(e instanceof AuthErr){setSess(null);return login(e.message==='owner'?'هذا الحساب ليس حساب صاحب الدليل.':'')}msg('تعذّر فتح الدليل',e instanceof NetErr?'لا يوجد اتصال بالموقع. تأكد من الإنترنت ثم حاول مرة ثانية.':'حصل خطأ أثناء الفتح: '+e.message,'حاول مرة ثانية',start)}}
 const msg=(h,p,b,fn)=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><button class="go"></button>';const[a,c,d]=box.children;a.textContent=h;c.textContent=p;d.textContent=b;d.onclick=fn;d.focus()};
@@ -177,7 +181,7 @@ function importer(first){cover.hidden=false;box.innerHTML=`<h1>نقل بيانا
   $('g1').onclick=()=>doImport(map,false);$('g2').onclick=()=>doImport(map,true)}catch(x){er.textContent=x.message}}}
 async function doImport(map,add){const p=progress('جارٍ نقل البيانات… لا تغلق الصفحة.');try{await sync(true);if(!live)return;live=false;stopGuide();await sleep(300);p(.3);
   if(add)for(const k of[...map.keys()])if(k[0]!=='S'&&await localText(k)!==null)map.delete(k);
-  const bad=await writeLocal(map);p(.6);live=true;const ok=await sync(true);p(1);if(!live)return;await runGuide(blob);const n=[...map.keys()].filter(k=>k[0]!=='S').length;
+  const bad=await writeLocal(map);{const b=new Set(bad);for(const k of map.keys())if(!b.has(k))blocked.delete(k)}p(.6);live=true;const ok=await sync(true);p(1);if(!live)return;await runGuide(blob);const n=[...map.keys()].filter(k=>k[0]!=='S').length;
   msg(ok&&!bad.length?'اكتمل النقل':'النقل يحتاج انتباه',(ok?`نُقل ${n-bad.length} سجلًا وحُفظ على الموقع.`:`نُقل ${n-bad.length} سجلًا إلى هذا الجهاز، ولم يكتمل رفعها. ابقَ متصلًا حتى تظهر «كل شغلك محفوظ» في الأعلى.`)+(bad.length?` تعذّر نقل ${bad.length} سجلًا، فاحتفظ بالملف وأخبر Claude.`:''),'افتح الدليل',()=>cover.hidden=true)}
  catch(e){console.error(e);live=true;runGuide(blob);msg('لم يكتمل النقل','بقيت بياناتك الأصلية في جهازك كما هي. '+e.message,'رجوع',()=>cover.hidden=true)}}
 $('bi').onclick=()=>importer(false);$('bo').onclick=()=>logout(false);
