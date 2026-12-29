@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>الدليل التنظيمي</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%230c3a4e'/%3E%3Cpath d='M14 12h20v26l-10-6-10 6z' fill='%23f2ca70'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:16px/1.7 Tahoma,Arial,sans-serif;background:#051b2c;color:#eaf3f6;display:flex;flex-direction:column}
+button,input{font:inherit}button{cursor:pointer}
+#bar{flex:none;display:flex;gap:8px;align-items:center;min-height:38px;padding:3px 12px;background:#07293b;border-bottom:1px solid #b98a35;font-size:14px}
+#st{margin-inline-end:auto;display:flex;align-items:center;gap:8px;min-width:0}
+#st i{flex:none;width:10px;height:10px;border-radius:50%;background:#4fc38a}#st.w i{background:#f2ca70}#st.e i{background:#ff7d6b}
+#bar button{background:none;border:1px solid #b98a35;color:#f4d68d;border-radius:8px;padding:2px 12px;white-space:nowrap}
+#bar button:hover{background:#ffffff14}
+:focus-visible{outline:3px solid #f4d68d;outline-offset:2px}
+#fr{flex:1;width:100%;border:0;background:#051b2c}
+#cover{position:fixed;inset:0;z-index:9;overflow:auto;display:grid;place-items:center;padding:20px 16px;background:radial-gradient(circle at 50% 25%,#0c3a4e,#051b2c 70%)}
+.box{width:min(440px,100%);background:#07293b;border:1.4px solid #b98a35;border-radius:16px;padding:26px 24px}
+h1{font-size:24px;line-height:1.4;margin:0 0 4px;color:#f4d68d}.box p{margin:0 0 14px}
+label{display:block;margin:12px 0 4px}
+input{width:100%;min-height:46px;border-radius:9px;border:1px solid #5d8494;background:#fff;color:#0c2b3a;padding:8px 12px}
+.go{width:100%;min-height:48px;margin-top:18px;border:0;border-radius:9px;background:#f2ca70;color:#0a2534;font-weight:700}.go:disabled{opacity:.6}
+.alt{background:none;border:0;color:#f4d68d;text-decoration:underline;padding:10px 0;margin-top:8px}
+.err{color:#ffb3a6;margin:12px 0 0!important}
+.pg{height:10px;border-radius:9px;background:#0c3a4e;overflow:hidden}.pg i{display:block;height:100%;width:0;background:#f2ca70;transition:width .2s}
+ol{margin:0 0 14px;padding-inline-start:22px}li{margin-bottom:6px}
+@media(max-width:560px){#bar{gap:6px;padding-inline:8px;font-size:13px}#bar button{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="bar" hidden><div id="st" role="status"><i></i><span></span></div><button id="bi">نقل البيانات</button><button id="bo">خروج</button></div>
+<iframe id="fr" title="الدليل التنظيمي" hidden allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<div id="cover"><div class="box" id="box"></div></div>
+<script src="app.js"></script>
+</body></html>
