@@ -3,6 +3,9 @@ const URL_='https://yaosmttsqrkyyvduboop.supabase.co',KEY='sb_publishable_AQqDFi
 const $=i=>document.getElementById(i),bar=$('bar'),fr=$('fr'),cover=$('cover'),box=$('box'),st=$('st');
 const enc=new TextEncoder(),dec=new TextDecoder(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const IDLE=60*60e3;
+/* رقم نسخة الموقع: إذا نُشر أحدث منه أعاد التبويب تحميل نفسه بعد اكتمال الحفظ */
+const BUILD=7;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
+let upAt=Date.now();const upgrade=async()=>{if(Date.now()-upAt<60e3)return;upAt=Date.now();try{const m=await(await fetch('m.json',{cache:'no-store'})).json();if(!(m.app>BUILD)||!live&&!standby||claiming||checking||!cover.hidden||live&&(!await sync()||pending())||standby&&problem)return;if(newer(m.app)){live=standby=false;stopGuide();location.reload()}}catch(_){}};
 /* ---------- الاتصال والدخول ---------- */
 let sess=null;try{sess=JSON.parse(sessionStorage.getItem('fzg_sess')||'null')}catch(_){}
 const setSess=s=>{sess=s;try{s?sessionStorage.setItem('fzg_sess',JSON.stringify(s)):sessionStorage.removeItem('fzg_sess')}catch(_){}};
@@ -162,12 +165,13 @@ setInterval(()=>{if(live&&!document.hidden||live&&pending())sync(Date.now()-last
 setInterval(async()=>{if(!live&&!standby)return;if(Date.now()-lastAct>IDLE){logout(true);return}if(claiming||checking)return;
  try{const x=await rpc('guide_state',{p_sid:sid});if(claiming)return;if(live){if(!x.mine)moved()}
   else if(standby){const calm=x.rev===seenRev;seenRev=x.rev;if(x.rev>myRev&&calm&&!document.hidden&&Date.now()-lastAct>30e3)refresh()}}catch(e){if(e instanceof AuthErr&&live)sync()}},12e3);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();if(live)sync();return}if(standby)reclaim();else if(Date.now()-hidAt>3000)verify()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();if(live)sync();return}upgrade().then(()=>{if(standby)reclaim();else if(Date.now()-hidAt>3000)verify()})});
+setInterval(()=>{if(!document.hidden&&Date.now()-lastAct>30e3)upgrade()},5*60e3);
 addEventListener('focus',()=>{if(standby)reclaim()});addEventListener('online',()=>{if(live)sync()});
 addEventListener('beforeunload',e=>{if(live&&pending()){sync();e.preventDefault();e.returnValue=''}});
 /* ---------- فتح الدليل ---------- */
 let blob=null,dek=null,man=null,madUrl=null;
-async function loadGuide(onp){if(blob)return blob;const m=man=await(await fetch('m.json',{cache:'no-store'})).json();const key=await crypto.subtle.importKey('raw',un64(dek),'AES-GCM',false,['decrypt']);let cache=null;try{cache=await caches.open('fzg')}catch(_){}
+async function loadGuide(onp){if(blob)return blob;const m=man=await(await fetch('m.json',{cache:'no-store'})).json();if(newer(m.app)){location.reload();await new Promise(()=>{})}const key=await crypto.subtle.importKey('raw',un64(dek),'AES-GCM',false,['decrypt']);let cache=null;try{cache=await caches.open('fzg')}catch(_){}
  const parts=[];let got=0;const names=m.parts.map(p=>'d/'+p.h+'.bin');
  for(const[i,p]of m.parts.entries()){let r=await cache?.match(names[i]);let u;if(r)u=new Uint8Array(await r.arrayBuffer());
   if(!u){r=await fetch(names[i]);if(!r.ok)throw new NetErr('part');const rd=r.body.getReader(),ch=[];for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;onp?.(Math.min(got/m.size,1))}u=new Uint8Array(await new Blob(ch).arrayBuffer())}else{got+=u.length;onp?.(Math.min(got/m.size,1))}
@@ -184,6 +188,10 @@ const addMad=d=>{const b=[...d.querySelectorAll('#fz7HomeGrid [data-fz7-route="m
  d.getElementById('madrasatunaPage').before(S);b.removeAttribute('onclick');b.dataset.fz7Route='madFollow';b.title='متابعة منصة مدرستي';b.setAttribute('aria-label','متابعة منصة مدرستي');const w=d.defaultView,[bk,old]=S.querySelectorAll('.mb button'),f=S.querySelector('iframe'),t=S.querySelector('p');
  bk.onclick=()=>w.openPage('home');old.onclick=()=>{w.openPage('home');w.fz160Open()};let on=false;const go=async()=>{if(on)return;on=true;t.textContent='جارٍ فتح متابعة مدرستي…';try{const u=await loadMad();f.onload=()=>{f.style.display='block'};f.src=u}catch(e){on=false;console.error(e);t.textContent='تعذر الفتح. تأكد من الإنترنت، ثم ارجع للدليل وافتحها مرة ثانية.'}};
  new w.MutationObserver(()=>{if(S.classList.contains('active'))go()}).observe(S,{attributes:true,attributeFilter:['class']})};
+/* ساعة الواجهة بالثواني، بتوقيت الرياض */
+const TF=new Intl.DateTimeFormat('en-US-u-nu-latn',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Riyadh'});
+const clock=()=>{try{const e=fr.contentDocument?.getElementById('fz272-time');if(!e||document.hidden)return;const p=Object.fromEntries(TF.formatToParts(new Date()).map(x=>[x.type,x.value])),t=p.hour+':'+p.minute+':'+p.second;if(e.textContent!==t){e.style.fontVariantNumeric='tabular-nums';e.textContent=t}}catch(_){}};
+setInterval(clock,250);
 /* الوصل مع البرنامج المثبت (الإضافة) على نفس الجهاز */
 const MDB='fz_madrasati_v1',MSC={version:1,stores:[{name:'docs',keyPath:null,autoIncrement:false,indices:[]}]},fzm=new BroadcastChannel('fzm');let extOn=false;
 const canon=x=>Array.isArray(x)?'['+x.map(v=>canon(v===undefined?null:v)).join()+']':x&&typeof x==='object'?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join()+'}':JSON.stringify(x);
