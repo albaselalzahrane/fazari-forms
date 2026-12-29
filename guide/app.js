@@ -82,7 +82,7 @@ const H=t=>t==null?Promise.resolve('-'):hex(t);
 const CH=2e6;
 async function push(q){let items=[],size=0,meta=[];const flush=async()=>{if(!items.length)return;const r=await rpc('guide_push',{p_sid:sid,p_items:items});const rv=new Map(r.map(x=>[x.k,x.rev]));await saveBase(meta.map(([k,h])=>[k,{h,rev:rv.get(k)}]));items=[];meta=[];size=0};
  for(const[k,t]of q){const h=await H(t);if(t==null){items.push({k,v:null})}else{const v=await zip(t);
-   if(v.length>CH){const up=crypto.randomUUID();let i=0;for(let p=0;p<v.length;p+=CH)await rpc('guide_part',{p_sid:sid,p_up:up,p_i:i++,p_v:v.slice(p,p+CH)});items.push({k,up,parts:i})}
+   if(v.length>CH){const up=crypto.randomUUID();let i=0;for(let p=0;p<v.length;p+=CH)await rpc('guide_part',{p_sid:sid,p_up:up,p_i:i++,p_v:v.slice(p,p+CH)});items.push({k,up,parts:i});meta.push([k,h]);await flush();continue}
    else{items.push({k,v});size+=v.length}}
   meta.push([k,h]);if(items.length>=150||size>CH)await flush()}
  await flush()}
@@ -141,7 +141,9 @@ async function loadGuide(onp){if(blob)return blob;const m=await(await fetch('m.j
  try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n)))await cache.delete(k)}catch(_){}
  blob=URL.createObjectURL(new Blob([await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()],{type:'text/html;charset=utf-8'}));return blob}
 const stopGuide=()=>{fr.hidden=true;fr.src='about:blank'};
-const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;r()};fr.hidden=false;bar.hidden=false;fr.src=u});
+/* مدرستنا تتنقل بروابط #، فتحتاج صفحة لها عنوان حقيقي بدل srcdoc */
+const fixMt=()=>{const f=fr.contentDocument?.getElementById('fzMtFrame');if(f)Object.defineProperty(f,'srcdoc',{configurable:true,set(){f.src=new URL('mt.html',location.href).href}})};
+const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();r()};fr.hidden=false;bar.hidden=false;fr.src=u});
 const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class="pg"><i></i></div>';box.children[0].textContent='الدليل التنظيمي';box.children[1].textContent=t;return p=>{box.querySelector('i').style.width=Math.round(p*100)+'%'}};
 async function start(){live=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
   const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;live=true;hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);

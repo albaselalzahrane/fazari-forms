@@ -1,0 +1,8 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>مدرستنا</title>
+<style>body{font:700 16px/1.8 Tahoma,Arial,sans-serif;text-align:center;padding:40px 18px;background:#fff;color:#0c3442}button{font:inherit;padding:8px 18px;border:1px solid #c9a24c;border-radius:10px;background:#0c3442;color:#f3dfa6;cursor:pointer}</style></head>
+<body><p id="s">جارٍ فتح مدرستنا…</p><button id="r" hidden>حاول مرة ثانية</button>
+<script>
+(async()=>{try{const x=await fetch('https://yaosmttsqrkyyvduboop.supabase.co/storage/v1/object/public/app/madrasatuna.html',{cache:'no-cache'});if(!x.ok)throw Error(x.status);
+const h=new TextDecoder().decode(await x.arrayBuffer());document.open();document.write(h);document.close()}
+catch(e){const r=document.getElementById('r');document.getElementById('s').textContent='تعذر فتح مدرستنا. تأكد من الاتصال بالإنترنت.';r.hidden=false;r.onclick=()=>location.reload()}})();
+</script></body></html>
