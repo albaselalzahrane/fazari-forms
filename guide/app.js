@@ -37,6 +37,27 @@ function unpack(x){if(Array.isArray(x))return x.map(unpack);if(!x||typeof x!=='o
  case'b64':{const a=un64(x.value);if(x.type==='ArrayBuffer')return a.buffer;return new window[x.type](a.buffer)}
  case'bytes':{const a=Uint8Array.from(x.value);if(x.type==='ArrayBuffer')return a.buffer;return window[x.type]?new window[x.type](a.buffer):a}}
  return Object.fromEntries(Object.entries(x).map(([k,v])=>[k,unpack(v)]))}
+/* ---------- مخزن السجلات الكبيرة ----------
+   بعض المتصفحات (Safari) تضيق مساحة localStorage فيها. ما لا يتسع له يُحفظ في IndexedDB ويُقدَّم للبرامج كأنه في localStorage. */
+const big=new Map(),bigDirty=new Set();let bigDb=null,bigRun=null;
+const bigOpen=()=>new Promise((y,n)=>{const r=indexedDB.open('fzg_big',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>{r.result.onversionchange=()=>{bigDb?.close();bigDb=null};y(r.result)};r.onerror=()=>n(r.error)});
+const bigLoad=async()=>{bigDb??=await bigOpen();if(bigDirty.size||bigRun)return;const o=bigDb.transaction('v').objectStore('v');const[k,v]=await new Promise((y,n)=>{const a=o.getAllKeys(),b=o.getAll();b.onsuccess=()=>y([a.result,b.result]);b.onerror=()=>n(b.error)});big.clear();k.forEach((x,i)=>big.set(x,v[i]))};
+const bigSave=()=>bigRun??=(async()=>{await 0;while(bigDirty.size){const ks=[...bigDirty];bigDirty.clear();bigDb??=await bigOpen();await new Promise((y,n)=>{const t=bigDb.transaction('v','readwrite'),o=t.objectStore('v');for(const k of ks)big.has(k)?o.put(big.get(k),k):o.delete(k);t.oncomplete=y;t.onerror=t.onabort=()=>n(t.error)})}})().catch(e=>console.error('big',e)).finally(()=>{bigRun=null;if(bigDirty.size)bigSave()});
+const bigSet=(k,v)=>{v===null?big.delete(k):big.set(k,v);bigDirty.add(k);bigSave()};
+window.FZGhook=w=>{try{const P=w.Storage.prototype;if(P.__fzgBig)return;Object.defineProperty(P,'__fzgBig',{value:1});const L=w.localStorage,G=P.getItem,S=P.setItem,R=P.removeItem,K=P.key,C=P.clear,N=Object.getOwnPropertyDescriptor(P,'length');
+ P.getItem=function(k){k=String(k);return this===L&&big.has(k)?big.get(k):G.call(this,k)};
+ P.setItem=function(k,v){k=String(k);v=String(v);if(this!==L)return S.call(this,k,v);if(big.has(k)){bigSet(k,v);return}try{S.call(this,k,v)}catch(e){if(e.name!=='QuotaExceededError')throw e;R.call(this,k);bigSet(k,v)}};
+ P.removeItem=function(k){k=String(k);if(this===L&&big.has(k))bigSet(k,null);return R.call(this,k)};
+ P.key=function(i){if(this!==L)return K.call(this,i);const n=N.get.call(this);return i<n?K.call(this,i):[...big.keys()][i-n]??null};
+ Object.defineProperty(P,'length',{configurable:true,enumerable:true,get(){return N.get.call(this)+(this===L?big.size:0)}});
+ P.clear=function(){if(this===L)for(const k of[...big.keys()])bigSet(k,null);return C.call(this)};
+ /* البرامج المضمنة تحصل على نفس المخزن قبل تشغيل أي كود فيها */
+ const F=w.HTMLIFrameElement.prototype,D=Object.getOwnPropertyDescriptor(F,'srcdoc'),A=w.Element.prototype.setAttribute;const add=h=>{h=String(h);return h.includes(BOOT)?h:h.replace(/^(\s*(?:<!doctype[^>]*>)?\s*(?:<!--[\s\S]*?-->\s*)*(?:<html[^>]*>)?\s*(?:<head[^>]*>)?)/i,(m)=>m+BOOT)};
+ Object.defineProperty(F,'srcdoc',{...D,set(h){D.set.call(this,add(h))}});
+ w.Element.prototype.setAttribute=function(n,v){return A.call(this,n,String(n).toLowerCase()==='srcdoc'&&this instanceof w.HTMLIFrameElement?add(v):v)};
+}catch(e){console.error('hook',e)}};
+const BOOT='<script>try{top.FZGhook(window)}catch(e){}<\/script>'.replace('<\\/','</');
+FZGhook(window);
 /* ---------- مخزن الجهاز ---------- */
 const P=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
 const done=t=>new Promise((y,n)=>{t.oncomplete=()=>y();t.onerror=t.onabort=()=>n(t.error||Error('idb'))});
@@ -125,7 +146,7 @@ async function pull(onp){await loadBase();const remote=new Map();for(let a='';;)
  return{count:remote.size,conf:conf.length,bad:bad.size}}
 /* ---------- مراقبة نوافذ الدليل ---------- */
 let lastAct=Date.now();const act=()=>lastAct=Date.now();
-const hook=w=>{try{const pr=w.IDBObjectStore?.prototype;if(pr&&!pr.__fzg){Object.defineProperty(pr,'__fzg',{value:1});const mark=s=>{try{const n=s.transaction.db.name;if(!skipD(n))dirty.add(n+'|'+s.name)}catch(_){}};
+const hook=w=>{try{FZGhook(w);const pr=w.IDBObjectStore?.prototype;if(pr&&!pr.__fzg){Object.defineProperty(pr,'__fzg',{value:1});const mark=s=>{try{const n=s.transaction.db.name;if(!skipD(n))dirty.add(n+'|'+s.name)}catch(_){}};
    for(const m of['put','add','delete','clear']){const o=pr[m];pr[m]=function(){mark(this);return o.apply(this,arguments)}}
    const cp=w.IDBCursor.prototype;for(const m of['update','delete']){const o=cp[m];cp[m]=function(){mark(this.source.objectStore||this.source);return o.apply(this,arguments)}}}
   if(w.document&&!w.document.__fzg){w.document.__fzg=1;for(const e of['pointerdown','keydown','wheel','touchstart'])w.document.addEventListener(e,act,{capture:true,passive:true})}
@@ -143,13 +164,14 @@ async function loadGuide(onp){if(blob)return blob;const m=await(await fetch('m.j
   if(!u){r=await fetch(names[i]);if(!r.ok)throw new NetErr('part');const rd=r.body.getReader(),ch=[];for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;onp?.(Math.min(got/m.size,1))}u=new Uint8Array(await new Blob(ch).arrayBuffer())}else{got+=u.length;onp?.(Math.min(got/m.size,1))}
   parts.push(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode(m.v+'/'+i)},key,u.subarray(12))));if(!r?.fromC)try{if(!await cache?.match(names[i]))await cache?.put(names[i],new Response(u))}catch(_){}}
  try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n)))await cache.delete(k)}catch(_){}
- blob=URL.createObjectURL(new Blob([await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()],{type:'text/html;charset=utf-8'}));return blob}
+ const html=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).blob();const hd=await html.slice(0,4096).text(),at=hd.search(/<head[^>]*>/i);if(at<0)throw Error('head');const cut=enc.encode(hd.slice(0,at)+hd.slice(at).match(/^<head[^>]*>/i)[0]).length;
+ blob=URL.createObjectURL(new Blob([html.slice(0,cut),BOOT,html.slice(cut)],{type:'text/html;charset=utf-8'}));return blob}
 const stopGuide=()=>{fr.hidden=true;fr.src='about:blank'};
 /* مدرستنا تتنقل بروابط #، فتحتاج صفحة لها عنوان حقيقي بدل srcdoc */
 const fixMt=()=>{const f=fr.contentDocument?.getElementById('fzMtFrame');if(f)Object.defineProperty(f,'srcdoc',{configurable:true,set(){f.src=new URL('mt.html',location.href).href}})};
 const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();r()};fr.hidden=false;bar.hidden=false;fr.src=u});
 const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class="pg"><i></i></div>';box.children[0].textContent='الدليل التنظيمي';box.children[1].textContent=t;return p=>{box.querySelector('i').style.width=Math.round(p*100)+'%'}};
-async function start(){live=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
+async function start(){live=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');await bigLoad();sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
   const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;live=true;hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
   if(r.conf)alert('وُجد في هذا الجهاز '+r.conf+' من التعديلات القديمة تختلف عن آخر نسخة على الموقع. فُتحت نسخة الموقع، وحُفظت التعديلات القديمة جانبًا للرجوع إليها.');
   if(r.bad){const w=Object.entries(why).map(([d,m])=>d+' ← '+Object.entries(m).map(([k,n])=>n+' × '+k).join('، ')).join('\n');msg('سجلات لم تدخل هذا الجهاز',`${r.bad} سجلًا لم يقبلها هذا المتصفح. نسختها على الموقع سليمة ومحمية، ولن يكتب هذا الجهاز فوقها.`,'أكمل بالباقي',()=>cover.hidden=true);const p=document.createElement('p');p.dir='ltr';p.style.cssText='font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;margin-top:16px';p.textContent=w;box.append(p)}
@@ -168,7 +190,7 @@ function setup(){form('إنشاء الدخول','اكتب رمز التفعيل�
   const r=await req('/functions/v1/guide-setup',{code:c,email:await mail(u),password:p});if(!r.ok){const e=r.j?.error;throw Error(e==='bad_code'?'الرمز غير صحيح أو استُخدم من قبل أو انتهت مدته.':e==='weak'?'اختر كلمة مرور أقوى.':'لم يكتمل الإنشاء. حاول مرة ثانية.')}await signIn(u,p)})}
 async function logout(idle){if(!live)return;stopGuide();progress('جارٍ حفظ شغلك قبل الخروج…');await sleep(300);const ok=await sync(true);if(!live)return;live=false;
  if(!ok){live=true;if(idle){live=false;setSess(null);return login('أُقفل الدليل لعدم الاستخدام. بعض شغلك لم يُرفع بعد وهو محفوظ على هذا الجهاز، ادخل ليكتمل رفعه.')}msg('لم يكتمل الحفظ','تعذّر رفع آخر شغلك، فلم نخرجك ولم نمسح شيئًا. تأكد من الإنترنت.','ارجع للدليل',async()=>{cover.hidden=true;await runGuide(blob)});return}
- const t=sess?.a;localStorage.clear();for(const n of await dbNames())indexedDB.deleteDatabase(n);bdb?.close();bdb=null;indexedDB.deleteDatabase('fzg_sync');base.clear();lastL.clear();if(t)req('/auth/v1/logout?scope=local',{},t).catch(()=>{});setSess(null);if(blob){URL.revokeObjectURL(blob);blob=null}dek=null;
+ const t=sess?.a;localStorage.clear();for(const n of await dbNames())indexedDB.deleteDatabase(n);await bigRun;bigDb?.close();bigDb=null;indexedDB.deleteDatabase('fzg_big');bdb?.close();bdb=null;indexedDB.deleteDatabase('fzg_sync');base.clear();lastL.clear();if(t)req('/auth/v1/logout?scope=local',{},t).catch(()=>{});setSess(null);if(blob){URL.revokeObjectURL(blob);blob=null}dek=null;
  login(idle?'أُقفل الدليل لعدم الاستخدام، وكل شغلك محفوظ.':'خرجت، وكل شغلك محفوظ على الموقع.')}
 /* ---------- نقل البيانات من ملف الدليل القديم ---------- */
 function importer(first){cover.hidden=false;box.innerHTML=`<h1>نقل بيانات الدليل القديم</h1><p>${first?'الموقع جاهز وفارغ من سجلاتك. انقلها من اللابتوب:':'أضف سجلات جهاز آخر إلى الموقع:'}</p><ol><li>افتح ملف الدليل القديم على جهازك، بنفس المتصفح اللي تشتغل عليه.</li><li>اضغط الشريط الأبيض أعلى الصفحة، ثم «تنزيل نسخة احتياطية شاملة».</li><li>ارجع هنا واختر الملف اللي نزل.</li></ol><input type="file" id="bf" accept=".json,application/json" aria-label="ملف النسخة الاحتياطية"><p class="err" role="alert"></p><div id="ch" hidden><p id="cs"></p><button class="go" id="g1">هذا جهازي الأساسي، اعتمد بياناته</button><button class="go" id="g2" style="background:#cfe3ea">أضف الناقص فقط</button></div><button class="alt" id="cx">${first?'ابدأ بدون نقل الآن':'رجوع للدليل'}</button>`;
