@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),bar=$('bar'),fr=$('fr'),cover=$('cover'),b
 const enc=new TextEncoder(),dec=new TextDecoder(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const IDLE=60*60e3;
 /* رقم نسخة الموقع: إذا نُشر أحدث منه أعاد التبويب تحميل نفسه بعد اكتمال الحفظ */
-const BUILD=7;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
+const BUILD=8;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
 let upAt=Date.now();const upgrade=async()=>{if(Date.now()-upAt<60e3)return;upAt=Date.now();try{const m=await(await fetch('m.json',{cache:'no-store'})).json();if(!(m.app>BUILD)||!live&&!standby||claiming||checking||!cover.hidden||live&&(!await sync()||pending())||standby&&problem)return;if(newer(m.app)){live=standby=false;stopGuide();location.reload()}}catch(_){}};
 /* ---------- الاتصال والدخول ---------- */
 let sess=null;try{sess=JSON.parse(sessionStorage.getItem('fzg_sess')||'null')}catch(_){}
@@ -188,6 +188,14 @@ const addMad=d=>{const b=[...d.querySelectorAll('#fz7HomeGrid [data-fz7-route="m
  d.getElementById('madrasatunaPage').before(S);b.removeAttribute('onclick');b.dataset.fz7Route='madFollow';b.title='متابعة منصة مدرستي';b.setAttribute('aria-label','متابعة منصة مدرستي');const w=d.defaultView,[bk,old]=S.querySelectorAll('.mb button'),f=S.querySelector('iframe'),t=S.querySelector('p');
  bk.onclick=()=>w.openPage('home');old.onclick=()=>{w.openPage('home');w.fz160Open()};let on=false;const go=async()=>{if(on)return;on=true;t.textContent='جارٍ فتح متابعة مدرستي…';try{const u=await loadMad();f.onload=()=>{f.style.display='block'};f.src=u}catch(e){on=false;console.error(e);t.textContent='تعذر الفتح. تأكد من الإنترنت، ثم ارجع للدليل وافتحها مرة ثانية.'}};
  new w.MutationObserver(()=>{if(S.classList.contains('active'))go()}).observe(S,{attributes:true,attributeFilter:['class']})};
+/* متابعة رصد نور: نصف أيقونة الخطابات، والبيانات تكتبها الإضافة في fz_noor_rasd_v1 */
+window.FZNOOR=1;
+const addNoor=d=>{const g=d.getElementById('fz7HomeGrid'),old=g?.querySelector('.fz7HomeCard[data-fz7-route="letters"]'),sp=[...(g?.querySelectorAll('.fz7Split')||[])].find(x=>x.querySelectorAll('.fz7Half').length===2);if(!old||!sp||d.getElementById('noorRasd'))return;
+ const S=d.createElement('section');S.id='noorRasd';S.className='page';S.innerHTML=`<style>#noorRasd.active{position:fixed!important;inset:0!important;z-index:2147483000!important;margin:0!important;padding:0!important;background:#eef3f3!important;display:block!important}#noorRasd iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#noorRasd button{position:fixed;left:12px;bottom:12px;z-index:3;border:1px solid #c9a24c;background:#0c3442;color:#f3dfa6;font:700 13px Tahoma;padding:10px 14px;border-radius:10px;box-shadow:0 4px 14px #0004;cursor:pointer}@media print{#noorRasd button{display:none!important}}</style><iframe title="متابعة رصد نور"></iframe><button type="button">⟵ العودة للدليل</button>`;
+ d.getElementById('madrasatunaPage').before(S);const w=d.defaultView,f=S.querySelector('iframe'),n=sp.cloneNode(true),H=[...n.querySelectorAll('.fz7Half')];S.querySelector('button').onclick=()=>w.openPage('home');
+ [['letters','الخطابات','<rect x="34" y="42" width="52" height="37" rx="4"/><path d="M35 45l25 20 25-20"/>'],['noorRasd','متابعة رصد نور','<path d="M36 34v50h50"/><path d="M47 76V62M59 76V52M71 76V65"/><path d="M66 43l6 6 12-13"/>']].forEach(([r,l,p],i)=>{const b=H[i];b.removeAttribute('onclick');b.removeAttribute('id');b.dataset.fz7Route=r;b.title=l;b.setAttribute('aria-label',l);b.querySelector('.fz7HL').textContent=l;const q=b.querySelector('svg g');q.removeAttribute('transform');q.innerHTML=p});
+ n.removeAttribute('id');n.setAttribute('aria-label','الخطابات ومتابعة رصد نور');n.querySelector('.fz7SN').textContent=old.querySelector('.fz7Num')?.textContent||'11';old.replaceWith(n);
+ new w.MutationObserver(()=>{if(S.classList.contains('active')&&!f.src)f.src=new URL('noor.html',location.href).href}).observe(S,{attributes:true,attributeFilter:['class']})};
 /* ساعة الواجهة بالثواني، بتوقيت الرياض */
 const TF=new Intl.DateTimeFormat('en-US-u-nu-latn',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZone:'Asia/Riyadh'});
 const clock=()=>{try{const e=fr.contentDocument?.getElementById('fz272-time');if(!e||document.hidden)return;const p=Object.fromEntries(TF.formatToParts(new Date()).map(x=>[x.type,x.value])),t=p.hour+':'+p.minute+':'+p.second;if(e.textContent!==t){e.style.fontVariantNumeric='tabular-nums';e.textContent=t}}catch(_){}};
@@ -209,7 +217,7 @@ const goLive=()=>{live=true;toExt({t:'hi'})};
 const stopGuide=()=>{fr.hidden=true;fr.src='about:blank'};
 /* مدرستنا تتنقل بروابط #، فتحتاج صفحة لها عنوان حقيقي بدل srcdoc */
 const fixMt=()=>{const f=fr.contentDocument?.getElementById('fzMtFrame');if(f)Object.defineProperty(f,'srcdoc',{configurable:true,set(){f.src=new URL('mt.html',location.href).href}})};
-const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();try{addMad(fr.contentDocument)}catch(e){console.error(e)}r()};fr.hidden=false;bar.hidden=false;fr.src=u});
+const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();try{addMad(fr.contentDocument)}catch(e){console.error(e)}try{addNoor(fr.contentDocument)}catch(e){console.error(e)}r()};fr.hidden=false;bar.hidden=false;fr.src=u});
 const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class="pg"><i></i></div>';box.children[0].textContent='الدليل التنظيمي';box.children[1].textContent=t;return p=>{box.querySelector('i').style.width=Math.round(p*100)+'%'}};
 async function start(){live=false;standby=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');await bigLoad();sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
   const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;goLive();hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
