@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),bar=$('bar'),fr=$('fr'),cover=$('cover'),b
 const enc=new TextEncoder(),dec=new TextDecoder(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const IDLE=60*60e3;
 /* رقم نسخة الموقع: إذا نُشر أحدث منه أعاد التبويب تحميل نفسه بعد اكتمال الحفظ */
-const BUILD=16;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
+const BUILD=17;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
 let upAt=Date.now();const upgrade=async()=>{if(Date.now()-upAt<60e3)return;upAt=Date.now();try{const m=await(await fetch('m.json',{cache:'no-store'})).json();if(!(m.app>BUILD)||!live&&!standby||claiming||checking||!cover.hidden||live&&(!await sync()||pending())||standby&&problem)return;if(newer(m.app)){live=standby=false;stopGuide();location.reload()}}catch(_){}};
 /* ---------- الاتصال والدخول ---------- */
 let sess=null;try{sess=JSON.parse(sessionStorage.getItem('fzg_sess')||'null')}catch(_){}
@@ -47,6 +47,9 @@ const bigOpen=()=>new Promise((y,n)=>{const r=indexedDB.open('fzg_big',1);r.onup
 const bigLoad=async()=>{bigDb??=await bigOpen();if(bigDirty.size||bigRun)return;const o=bigDb.transaction('v').objectStore('v');const[k,v]=await new Promise((y,n)=>{const a=o.getAllKeys(),b=o.getAll();b.onsuccess=()=>y([a.result,b.result]);b.onerror=()=>n(b.error)});big.clear();k.forEach((x,i)=>big.set(x,v[i]))};
 const bigSave=()=>bigRun??=(async()=>{await 0;while(bigDirty.size){const ks=[...bigDirty];bigDirty.clear();bigDb??=await bigOpen();await new Promise((y,n)=>{const t=bigDb.transaction('v','readwrite'),o=t.objectStore('v');for(const k of ks)big.has(k)?o.put(big.get(k),k):o.delete(k);t.oncomplete=y;t.onerror=t.onabort=()=>n(t.error)})}})().catch(e=>console.error('big',e)).finally(()=>{bigRun=null;if(bigDirty.size)bigSave()});
 const bigSet=(k,v)=>{v===null?big.delete(k):big.set(k,v);bigDirty.add(k);bigSave()};
+/* برنامج التعاميم: الإصدار الأحدث يُفتح مكان النسخة المضمنة، على قاعدة الحفظ نفسها. وعند أي تعذر تُفتح النسخة السابقة كما كانت */
+let taaUrl=null,taaOff=false;const isTaa=h=>/<title>\s*تعاميم الفزاري\s*<\/title>/.test(String(h).slice(0,6000));
+const swapTaa=(f,h,old)=>{try{if(taaOff||!man?.taa||!isTaa(h))return false;const n=(f._taa=(f._taa||0)+1);loadTaa().then(u=>{if(f._taa!==n)return;f.removeAttribute('srcdoc');f.src=u},e=>{console.error('taa',e);if(f._taa===n)old()});return true}catch(e){console.error(e);return false}};
 window.FZGhook=w=>{try{const P=w.Storage.prototype;if(P.__fzgBig)return;Object.defineProperty(P,'__fzgBig',{value:1});if(w!==window)for(const e of['pointerdown','mousedown','touchstart','click','keydown','beforeinput'])w.addEventListener(e,x=>{if(!guarded())return;x.stopImmediatePropagation();if(x.cancelable)x.preventDefault();if(standby)reclaim()},{capture:true,passive:false});const L=w.localStorage,G=P.getItem,S=P.setItem,R=P.removeItem,K=P.key,C=P.clear,N=Object.getOwnPropertyDescriptor(P,'length');
  P.getItem=function(k){k=String(k);return this===L&&big.has(k)?big.get(k):G.call(this,k)};
  P.setItem=function(k,v){k=String(k);v=String(v);if(this!==L)return S.call(this,k,v);if(big.has(k)){bigSet(k,v);return}try{S.call(this,k,v)}catch(e){if(e.name!=='QuotaExceededError')throw e;R.call(this,k);bigSet(k,v)}};
@@ -56,8 +59,8 @@ window.FZGhook=w=>{try{const P=w.Storage.prototype;if(P.__fzgBig)return;Object.d
  P.clear=function(){if(this===L)for(const k of[...big.keys()])bigSet(k,null);return C.call(this)};
  /* البرامج المضمنة تحصل على نفس المخزن قبل تشغيل أي كود فيها */
  const F=w.HTMLIFrameElement.prototype,D=Object.getOwnPropertyDescriptor(F,'srcdoc'),A=w.Element.prototype.setAttribute;const add=h=>{h=String(h);return h.includes(BOOT)?h:h.replace(/^(\s*(?:<!doctype[^>]*>)?\s*(?:<!--[\s\S]*?-->\s*)*(?:<html[^>]*>)?\s*(?:<head[^>]*>)?)/i,(m)=>m+BOOT)};
- Object.defineProperty(F,'srcdoc',{...D,set(h){D.set.call(this,add(h))}});
- w.Element.prototype.setAttribute=function(n,v){return A.call(this,n,String(n).toLowerCase()==='srcdoc'&&this instanceof w.HTMLIFrameElement?add(v):v)};
+ Object.defineProperty(F,'srcdoc',{...D,set(h){if(!swapTaa(this,h,()=>D.set.call(this,add(h))))D.set.call(this,add(h))}});
+ w.Element.prototype.setAttribute=function(n,v){if(String(n).toLowerCase()==='srcdoc'&&this instanceof w.HTMLIFrameElement){if(swapTaa(this,v,()=>A.call(this,n,add(v))))return;return A.call(this,n,add(v))}return A.call(this,n,v)};
 }catch(e){console.error('hook',e)}};
 const BOOT='<script>try{top.FZGhook(window)}catch(e){}<\/script>'.replace('<\\/','</');
 FZGhook(window);
@@ -176,7 +179,7 @@ async function loadGuide(onp){if(blob)return blob;const m=man=await(await fetch(
  for(const[i,p]of m.parts.entries()){let r=await cache?.match(names[i]);let u;if(r)u=new Uint8Array(await r.arrayBuffer());
   if(!u){r=await fetch(names[i]);if(!r.ok)throw new NetErr('part');const rd=r.body.getReader(),ch=[];for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;onp?.(Math.min(got/m.size,1))}u=new Uint8Array(await new Blob(ch).arrayBuffer())}else{got+=u.length;onp?.(Math.min(got/m.size,1))}
   parts.push(new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode(m.v+'/'+i)},key,u.subarray(12))));if(!r?.fromC)try{if(!await cache?.match(names[i]))await cache?.put(names[i],new Response(u))}catch(_){}}
- try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n))&&!(m.mad&&k.url.endsWith(m.mad.h+'.bin'))&&!(m.sch&&k.url.endsWith(m.sch.h+'.bin')))await cache.delete(k)}catch(_){}
+ try{for(const k of await cache.keys())if(!names.some(n=>k.url.endsWith(n))&&!(m.mad&&k.url.endsWith(m.mad.h+'.bin'))&&!(m.sch&&k.url.endsWith(m.sch.h+'.bin'))&&!(m.taa&&k.url.endsWith(m.taa.h+'.bin')))await cache.delete(k)}catch(_){}
  const html=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).blob();const hd=await html.slice(0,4096).text(),at=hd.search(/<head[^>]*>/i);if(at<0)throw Error('head');const cut=enc.encode(hd.slice(0,at)+hd.slice(at).match(/^<head[^>]*>/i)[0]).length;
  blob=URL.createObjectURL(new Blob([html.slice(0,cut),BOOT,html.slice(cut)],{type:'text/html;charset=utf-8'}));return blob}
 /* برنامج متابعة مدرستي: محتوى مشفر مستقل يُجلب عند فتحه */
@@ -188,6 +191,11 @@ const addMad=d=>{const b=[...d.querySelectorAll('#fz7HomeGrid [data-fz7-route="m
  d.getElementById('madrasatunaPage').before(S);b.removeAttribute('onclick');b.dataset.fz7Route='madFollow';b.title='متابعة منصة مدرستي';b.setAttribute('aria-label','متابعة منصة مدرستي');const w=d.defaultView,[bk,old]=S.querySelectorAll('.mb button'),f=S.querySelector('iframe'),t=S.querySelector('p');
  bk.onclick=()=>w.openPage('home');old.onclick=()=>{w.openPage('home');w.fz160Open()};let on=false;const go=async()=>{if(on)return;on=true;t.textContent='جارٍ فتح متابعة مدرستي…';try{const u=await loadMad();f.onload=()=>{f.style.display='block'};f.src=u}catch(e){on=false;console.error(e);t.textContent='تعذر الفتح. تأكد من الإنترنت، ثم ارجع للدليل وافتحها مرة ثانية.'}};
  new w.MutationObserver(()=>{if(S.classList.contains('active'))go()}).observe(S,{attributes:true,attributeFilter:['class']})};
+const loadTaa=async()=>{if(taaUrl)return taaUrl;const m=man.taa,k=await rpc('guide_module',{p_name:'sch'});if(!k)throw Error('key');const key=await crypto.subtle.importKey('raw',un64(k),'AES-GCM',false,['decrypt']),n='d/'+m.h+'.bin';let c=null,x=null;try{c=await caches.open('fzg');x=await c.match(n)}catch(_){}if(!x){x=await fetch(n);if(!x.ok)throw new NetErr('part')}const u=new Uint8Array(await x.arrayBuffer());
+ const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode('taa/'+m.v)},key,u.subarray(12));try{await c?.put(n,new Response(u))}catch(_){}
+ const h=await pipe(z,new DecompressionStream('gzip')).text();if(!isTaa(h))throw Error('taa');return taaUrl=URL.createObjectURL(new Blob([h.replace(/<head[^>]*>/i,x=>x+BOOT)],{type:'text/html;charset=utf-8'}))};
+/* لو فُتحت النسخة المضمنة بطريق آخر: تُستبدل عند تحميلها */
+const addTaa=d=>{if(!man?.taa)return;d.addEventListener('load',e=>{const f=e.target;if(f?.tagName!=='IFRAME'||taaOff)return;try{const x=f.contentDocument;if(!x||f.src===taaUrl&&!f.hasAttribute('srcdoc')||x.title.trim()!=='تعاميم الفزاري')return;const n=f._taa=(f._taa||0)+1;loadTaa().then(u=>{if(f._taa===n){f.removeAttribute('srcdoc');f.src=u}}).catch(z=>console.error('taa',z))}catch(_){}},true)};
 /* جدول الفصل الثاني: يُفتح من نصف «الجدول الدراسي»، وبرنامج الإسناد والفصل الأول يبقى كما هو بزر داخله. مفتاحه لصاحب الدليل فقط */
 /* روابط رغبات المعلمين: البرنامج يطلبها، والدخول يبقى هنا */
 window.FZWISH={list:()=>rpc('guide_wish_list',{}),put:(i,c)=>rpc('guide_wish_put',{p_items:i,p_closes:c}),result:i=>rpc('guide_wish_result',{p_items:i}),slots:(c,r)=>rpc('guide_wish_slots',{p_cfg:c,p_reset:!!r}),phones:i=>rpc('guide_wish_phones',{p_items:i}),pin0:n=>rpc('guide_wish_pin_reset',{p_name:n}),reopen:n=>rpc('guide_wish_reopen',{p_name:n}),unbook:n=>rpc('guide_wish_unbook',{p_name:n}),tasks:(k,d,i)=>i?rpc('guide_task_put',{p_kind:k,p_day:d,p_items:i}):rpc('guide_task_list',{p_kind:k,p_day:d})};
@@ -278,7 +286,7 @@ const goLive=()=>{live=true;toExt({t:'hi'})};
 const stopGuide=()=>{fr.hidden=true;fr.src='about:blank'};
 /* مدرستنا تتنقل بروابط #، فتحتاج صفحة لها عنوان حقيقي بدل srcdoc */
 const fixMt=()=>{const f=fr.contentDocument?.getElementById('fzMtFrame');if(f)Object.defineProperty(f,'srcdoc',{configurable:true,set(){f.src=new URL('mt.html',location.href).href}})};
-const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();try{addMad(fr.contentDocument)}catch(e){console.error(e)}try{addNoor(fr.contentDocument)}catch(e){console.error(e)}try{addSch(fr.contentDocument)}catch(e){console.error(e)}r()};fr.hidden=false;bar.hidden=false;fr.src=u});
+const runGuide=u=>new Promise(r=>{fr.onload=()=>{fr.onload=null;fixMt();try{addMad(fr.contentDocument)}catch(e){console.error(e)}try{addNoor(fr.contentDocument)}catch(e){console.error(e)}try{addSch(fr.contentDocument)}catch(e){console.error(e)}try{addTaa(fr.contentDocument)}catch(e){console.error(e)}r()};fr.hidden=false;bar.hidden=false;fr.src=u});
 const progress=t=>{cover.hidden=false;box.innerHTML='<h1></h1><p></p><div class="pg"><i></i></div>';box.children[0].textContent='الدليل التنظيمي';box.children[1].textContent=t;return p=>{box.querySelector('i').style.width=Math.round(p*100)+'%'}};
 async function start(){live=false;standby=false;act();try{const p1=progress('جارٍ جلب آخر شغلك…');await bigLoad();sid=crypto.randomUUID();dek=(await rpc('guide_open',{p_sid:sid,p_device:navigator.userAgent})).dek;const r=await pull(p1);
   const p2=progress('جارٍ فتح الدليل… أول مرة على كل جهاز تأخذ وقتًا أطول.');const u=await loadGuide(p2);await runGuide(u);cover.hidden=true;dirty.clear();fullDue=true;goLive();hook(fr.contentWindow);say('جارٍ الحفظ…','w');sync(true);
