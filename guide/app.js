@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),bar=$('bar'),fr=$('fr'),cover=$('cover'),b
 const enc=new TextEncoder(),dec=new TextDecoder(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const IDLE=60*60e3;
 /* رقم نسخة الموقع: إذا نُشر أحدث منه أعاد التبويب تحميل نفسه بعد اكتمال الحفظ */
-const BUILD=14;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
+const BUILD=15;const newer=v=>{if(!(v>BUILD))return false;try{const t=JSON.parse(sessionStorage.getItem('fzg_up')||'{}');if(t.v===v&&Date.now()-t.at<11*60e3)return false;sessionStorage.setItem('fzg_up',JSON.stringify({v,at:Date.now()}));return true}catch(_){return false}};
 let upAt=Date.now();const upgrade=async()=>{if(Date.now()-upAt<60e3)return;upAt=Date.now();try{const m=await(await fetch('m.json',{cache:'no-store'})).json();if(!(m.app>BUILD)||!live&&!standby||claiming||checking||!cover.hidden||live&&(!await sync()||pending())||standby&&problem)return;if(newer(m.app)){live=standby=false;stopGuide();location.reload()}}catch(_){}};
 /* ---------- الاتصال والدخول ---------- */
 let sess=null;try{sess=JSON.parse(sessionStorage.getItem('fzg_sess')||'null')}catch(_){}
@@ -190,7 +190,7 @@ const addMad=d=>{const b=[...d.querySelectorAll('#fz7HomeGrid [data-fz7-route="m
  new w.MutationObserver(()=>{if(S.classList.contains('active'))go()}).observe(S,{attributes:true,attributeFilter:['class']})};
 /* جدول الفصل الثاني: يُفتح من نصف «الجدول الدراسي»، وبرنامج الإسناد والفصل الأول يبقى كما هو بزر داخله. مفتاحه لصاحب الدليل فقط */
 /* روابط رغبات المعلمين: البرنامج يطلبها، والدخول يبقى هنا */
-window.FZWISH={list:()=>rpc('guide_wish_list',{}),put:(i,c)=>rpc('guide_wish_put',{p_items:i,p_closes:c}),result:i=>rpc('guide_wish_result',{p_items:i}),slots:(c,r)=>rpc('guide_wish_slots',{p_cfg:c,p_reset:!!r}),unbook:n=>rpc('guide_wish_unbook',{p_name:n}),tasks:(k,d,i)=>i?rpc('guide_task_put',{p_kind:k,p_day:d,p_items:i}):rpc('guide_task_list',{p_kind:k,p_day:d})};
+window.FZWISH={list:()=>rpc('guide_wish_list',{}),put:(i,c)=>rpc('guide_wish_put',{p_items:i,p_closes:c}),result:i=>rpc('guide_wish_result',{p_items:i}),slots:(c,r)=>rpc('guide_wish_slots',{p_cfg:c,p_reset:!!r}),phones:i=>rpc('guide_wish_phones',{p_items:i}),pin0:n=>rpc('guide_wish_pin_reset',{p_name:n}),unbook:n=>rpc('guide_wish_unbook',{p_name:n}),tasks:(k,d,i)=>i?rpc('guide_task_put',{p_kind:k,p_day:d,p_items:i}):rpc('guide_task_list',{p_kind:k,p_day:d})};
 let schUrl=null;const loadSch=async()=>{if(schUrl)return schUrl;const m=man?.sch;if(!m)throw Error('sch');const k=await rpc('guide_module',{p_name:'sch'});if(!k)throw Error('key');const n='d/'+m.h+'.bin';let c=null,x=null;try{c=await caches.open('fzg');x=await c.match(n)}catch(_){}if(!x){x=await fetch(n);if(!x.ok)throw new NetErr('part')}const u=new Uint8Array(await x.arrayBuffer());
  const key=await crypto.subtle.importKey('raw',un64(k),'AES-GCM',false,['decrypt']),z=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12),additionalData:enc.encode('sch/'+m.v)},key,u.subarray(12));try{await c?.put(n,new Response(u))}catch(_){}
  const h=await pipe(z,new DecompressionStream('gzip')).text();return schUrl=URL.createObjectURL(new Blob([h.replace(/<head[^>]*>/i,x=>x+BOOT)],{type:'text/html;charset=utf-8'}))};
